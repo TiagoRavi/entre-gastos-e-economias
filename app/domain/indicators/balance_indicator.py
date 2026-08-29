@@ -18,7 +18,7 @@ def calculate_balance(transactions):
             income += amount
 
         elif t.type == "expense":
-            expenses += abs(amount))
+            expenses += abs(amount)
 
     balance = income - expenses
 

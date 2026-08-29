@@ -1,13 +1,15 @@
 # app/schemas/account_schema.py
 
-from pydantic import BaseModel
 from datetime import datetime
 from decimal import Decimal
+
+from pydantic import BaseModel
+
 
 class AccountCreate(BaseModel):
     name: str
     type: str
-    initial_balance: Decimal("0.00")
+    initial_balance: Decimal = Decimal("0.00")
 
 
 class AccountResponse(BaseModel):
@@ -15,7 +17,7 @@ class AccountResponse(BaseModel):
     name: str
     type: str
     initial_balance: Decimal
-    balance: Decimal("0.00")
+    balance: Decimal = Decimal("0.00")
     created_at: datetime
 
     class Config:
