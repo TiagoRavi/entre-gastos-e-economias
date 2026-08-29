@@ -1,7 +1,10 @@
+from decimal import Decimal
+
+
 def calculate_balance(transactions):
 
-    income = 0
-    expenses = 0
+    income = Decimal("0.00")
+    expenses = Decimal("0.00")
 
     for t in transactions:
 
@@ -9,11 +12,13 @@ def calculate_balance(transactions):
         if "transfer" in (t.description or "").lower():
             continue
 
+        amount = Decimal(str(t.amount))
+
         if t.type == "income":
-            income += float(t.amount)
+            income += amount
 
         elif t.type == "expense":
-            expenses += abs(float(t.amount))
+            expenses += abs(amount))
 
     balance = income - expenses
 

@@ -1,4 +1,5 @@
 from collections import defaultdict
+from decimal import Decimal
 
 
 def _normalize_transaction_type(value) -> str:
@@ -22,7 +23,12 @@ def _normalize_status(value) -> str:
 
 
 def calculate_monthly_cashflow(transactions, month=None):
-    monthly = defaultdict(lambda: {"income": 0.0, "expense": 0.0})
+    monthly = defaultdict(
+        lambda: {
+            "income": Decimal("0.00"),
+            "expense": Decimal("0.00"),
+        }
+    )
 
     for t in transactions:
         if _normalize_status(getattr(t, "status", None)) != "confirmed":
@@ -33,7 +39,7 @@ def calculate_monthly_cashflow(transactions, month=None):
 
         key = f"{t.date.year}-{t.date.month:02d}"
         tx_type = _normalize_transaction_type(t.type)
-        amount = float(t.amount)
+        amount = Decimal(str(t.amount))
 
         if tx_type == "income":
             monthly[key]["income"] += amount
@@ -44,22 +50,26 @@ def calculate_monthly_cashflow(transactions, month=None):
     items = [
         {
             "month": key,
-            "income": round(values["income"], 2),
-            "expense": round(values["expense"], 2),
+            "income": values["income"],
+            "expense": values["expense"],
         }
         for key, values in sorted(monthly.items())
     ]
 
     # filtro opcional por mês específico
     if month:
-        items = [item for item in items if item["month"] == month]
+        items = [
+            item
+            for item in items
+            if item["month"] == month
+        ]
 
     # garante mês zerado se não houver transação
     if month and not items:
         items = [{
             "month": month,
-            "income": 0,
-            "expense": 0
+            "income": Decimal("0.00"),
+            "expense": Decimal("0.00"),
         }]
 
     return items

@@ -1,18 +1,25 @@
 import os
-import httpx
-from sqlalchemy.orm import Session
-from sqlalchemy import func
+from decimal import Decimal
 
-from app.models.transaction import Transaction
+import httpx
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
 from app.models.account import Account
+from app.models.transaction import Transaction
 
 
 N8N_WEBHOOK = os.getenv("N8N_FINANCE_ASSISTANT_WEBHOOK")
 
 
 class AssistantService:
+
     @staticmethod
-    async def handle_finance_question(db: Session, user_id: int, payload: dict):
+    async def handle_finance_question(
+        db: Session,
+        user_id: int,
+        payload: dict,
+    ):
         try:
             message = payload.get("message")
             period = payload.get("period")
@@ -21,7 +28,12 @@ class AssistantService:
                 return {"reply": "Pergunta não enviada."}
 
             income_total = (
-                db.query(func.coalesce(func.sum(Transaction.amount), 0))
+                db.query(
+                    func.coalesce(
+                        func.sum(Transaction.amount),
+                        Decimal("0.00"),
+                    )
+                )
                 .filter(
                     Transaction.user_id == user_id,
                     Transaction.type == "income",
@@ -30,13 +42,21 @@ class AssistantService:
             )
 
             expense_total = (
-                db.query(func.coalesce(func.sum(Transaction.amount), 0))
+                db.query(
+                    func.coalesce(
+                        func.sum(Transaction.amount),
+                        Decimal("0.00"),
+                    )
+                )
                 .filter(
                     Transaction.user_id == user_id,
                     Transaction.type == "expense",
                 )
                 .scalar()
             )
+
+            income_total = income_total or Decimal("0.00")
+            expense_total = expense_total or Decimal("0.00")
 
             accounts = (
                 db.query(Account)
@@ -47,17 +67,17 @@ class AssistantService:
             accounts_data = [
                 {
                     "name": account.name,
-                    "balance": float(account.initial_balance or 0),
+                    "balance": account.initial_balance or Decimal("0.00"),
                 }
                 for account in accounts
             ]
 
-            balance = float(income_total or 0) + float(expense_total or 0)
+            balance = income_total + expense_total
 
             financial_data = {
                 "summary": {
-                    "income_total": float(income_total or 0),
-                    "expense_total": float(expense_total or 0),
+                    "income_total": income_total,
+                    "expense_total": expense_total,
                     "balance": balance,
                 },
                 "categories": [],
@@ -73,7 +93,9 @@ class AssistantService:
             }
 
         if not N8N_WEBHOOK:
-            return {"reply": "Webhook do n8n não configurado no backend."}
+            return {
+                "reply": "Webhook do n8n não configurado no backend."
+            }
 
         response = None
 
@@ -99,6 +121,7 @@ class AssistantService:
 
             try:
                 data = response.json()
+
                 print("N8N RAW:", data)
 
                 reply = (

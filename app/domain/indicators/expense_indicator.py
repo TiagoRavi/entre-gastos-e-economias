@@ -1,4 +1,5 @@
 from collections import defaultdict
+from decimal import Decimal
 
 
 def _normalize_transaction_type(value) -> str:
@@ -22,7 +23,7 @@ def _normalize_status(value) -> str:
 
 
 def calculate_expenses_by_category(transactions):
-    grouped = defaultdict(float)
+    grouped = defaultdict(lambda: Decimal("0.00"))
 
     for transaction in transactions:
         if _normalize_transaction_type(transaction.type) != "expense":
@@ -40,15 +41,20 @@ def calculate_expenses_by_category(transactions):
             else "Sem categoria"
         )
 
-        grouped[category_name] += abs(float(transaction.amount))
+        amount = Decimal(str(transaction.amount))
+        grouped[category_name] += abs(amount)
 
-    total = sum(grouped.values())
+    total = sum(grouped.values(), Decimal("0.00"))
 
     items = [
         {
             "category_name": category_name,
-            "total": round(amount, 2),
-            "percentage": round((amount / total) * 100, 2) if total > 0 else 0,
+            "total": amount,
+            "percentage": (
+                (amount / total) * Decimal("100")
+                if total > Decimal("0")
+                else Decimal("0.00")
+            ),
         }
         for category_name, amount in sorted(
             grouped.items(),
@@ -59,5 +65,5 @@ def calculate_expenses_by_category(transactions):
 
     return {
         "items": items,
-        "total": round(total, 2),
+        "total": total,
     }

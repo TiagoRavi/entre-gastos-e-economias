@@ -1,19 +1,20 @@
-from sqlalchemy.orm import Session
-from fastapi import HTTPException, status
 from datetime import date
+from decimal import Decimal
 from math import ceil
+from typing import Optional
 
-from app.schemas.enums import TransactionType
-
-from app.repositories.transaction_repository import (
-    create_transaction,
-    get_transactions_by_user,
-    get_transaction_by_id,
-    delete_transaction
-)
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
 
 from app.repositories.account_repository import get_account_by_id
 from app.repositories.category_repository import get_category_by_id
+from app.repositories.transaction_repository import (
+    create_transaction,
+    delete_transaction,
+    get_transaction_by_id,
+    get_transactions_by_user,
+)
+from app.schemas.enums import TransactionType
 
 
 def create_user_transaction(
@@ -22,52 +23,50 @@ def create_user_transaction(
     account_id: int,
     category_id: int | None,
     type: TransactionType,
-    amount: float,
+    amount: Decimal,
     description: str | None,
     date: date,
-    status: str = "pending"
+    status: str = "pending",
 ):
-
     account = get_account_by_id(db, account_id)
 
     if not account:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Account not found"
+            detail="Account not found",
         )
 
     if account.user_id != user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized"
+            detail="Not authorized",
         )
 
     if category_id:
-
         category = get_category_by_id(db, category_id)
 
         if not category:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Category not found"
+                detail="Category not found",
             )
 
         if category.user_id != user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Not authorized"
+                detail="Not authorized",
             )
 
-    if type == TransactionType.income and amount < 0:
+    if type == TransactionType.income and amount < Decimal("0.00"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Income must be positive"
+            detail="Income must be positive",
         )
 
-    if type == TransactionType.expense and amount > 0:
+    if type == TransactionType.expense and amount > Decimal("0.00"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Expense must be negative"
+            detail="Expense must be negative",
         )
 
     transaction = create_transaction(
@@ -79,16 +78,11 @@ def create_user_transaction(
         amount=amount,
         description=description,
         date=date,
-        status=status
+        status=status,
     )
 
     return transaction
 
-
-from datetime import date
-from typing import Optional
-
-from math import ceil
 
 def list_user_transactions(
     db: Session,
@@ -126,27 +120,27 @@ def list_user_transactions(
         "items": result["items"],
     }
 
+
 def confirm_user_transaction(
     db: Session,
     user_id: int,
-    transaction_id: int
+    transaction_id: int,
 ):
-
     transaction = get_transaction_by_id(
         db,
-        transaction_id
+        transaction_id,
     )
 
     if not transaction:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Transaction not found"
+            detail="Transaction not found",
         )
 
     if transaction.user_id != user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized"
+            detail="Not authorized",
         )
 
     transaction.status = "confirmed"
@@ -160,29 +154,28 @@ def confirm_user_transaction(
 def remove_user_transaction(
     db: Session,
     user_id: int,
-    transaction_id: int
+    transaction_id: int,
 ):
-
     transaction = get_transaction_by_id(
         db,
-        transaction_id
+        transaction_id,
     )
 
     if not transaction:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Transaction not found"
+            detail="Transaction not found",
         )
 
     if transaction.user_id != user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized"
+            detail="Not authorized",
         )
 
     delete_transaction(
         db,
-        transaction_id
+        transaction_id,
     )
 
     return {"message": "Transaction deleted"}

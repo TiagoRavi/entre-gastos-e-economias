@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+
 def _normalize_transaction_type(value) -> str:
     if value is None:
         return ""
@@ -19,6 +22,7 @@ def _normalize_status(value) -> str:
 
 
 def calculate_top_expenses(transactions, limit: int = 5):
+
     expenses = {}
 
     for t in transactions:
@@ -31,9 +35,18 @@ def calculate_top_expenses(transactions, limit: int = 5):
         if "transfer" in (t.description or "").lower():
             continue
 
-        category_name = t.category.name if getattr(t, "category", None) else "Sem categoria"
+        category_name = (
+            t.category.name
+            if getattr(t, "category", None)
+            else "Sem categoria"
+        )
 
-        expenses[category_name] = expenses.get(category_name, 0) + abs(float(t.amount))
+        amount = Decimal(str(t.amount))
+
+        expenses[category_name] = (
+            expenses.get(category_name, Decimal("0.00"))
+            + abs(amount)
+        )
 
     sorted_expenses = sorted(
         expenses.items(),
@@ -41,13 +54,17 @@ def calculate_top_expenses(transactions, limit: int = 5):
         reverse=True
     )
 
-    total = sum(expenses.values())
+    total = sum(expenses.values(), Decimal("0.00"))
 
     return [
         {
             "category_name": category_name,
-            "total": round(amount, 2),
-            "percentage": round((amount / total) * 100, 2) if total > 0 else 0,
+            "total": amount,
+            "percentage": (
+                (amount / total) * Decimal("100")
+                if total > Decimal("0")
+                else Decimal("0.00")
+            ),
         }
         for category_name, amount in sorted_expenses[:limit]
     ]

@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+
 def _normalize_transaction_type(value) -> str:
     if value is None:
         return ""
@@ -19,6 +22,7 @@ def _normalize_status(value) -> str:
 
 
 def calculate_top_incomes(transactions, limit: int = 5):
+
     grouped = {}
 
     for t in transactions:
@@ -28,24 +32,40 @@ def calculate_top_incomes(transactions, limit: int = 5):
         if _normalize_status(getattr(t, "status", None)) != "confirmed":
             continue
 
-        if float(t.amount) <= 0:
+        amount = Decimal(str(t.amount))
+
+        if amount <= Decimal("0.00"):
             continue
 
-        category_name = t.category.name if getattr(t, "category", None) else "Sem categoria"
+        category_name = (
+            t.category.name
+            if getattr(t, "category", None)
+            else "Sem categoria"
+        )
 
-        grouped[category_name] = grouped.get(category_name, 0) + float(t.amount)
+        grouped[category_name] = (
+            grouped.get(category_name, Decimal("0.00"))
+            + amount
+        )
 
-    total = sum(grouped.values())
+    total = sum(grouped.values(), Decimal("0.00"))
 
     result = [
         {
             "category_name": category_name,
-            "total": round(amount, 2),
-            "percentage": round((amount / total) * 100, 2) if total > 0 else 0,
+            "total": amount,
+            "percentage": (
+                (amount / total) * Decimal("100")
+                if total > Decimal("0.00")
+                else Decimal("0.00")
+            ),
         }
         for category_name, amount in grouped.items()
     ]
 
-    result.sort(key=lambda x: x["total"], reverse=True)
+    result.sort(
+        key=lambda x: x["total"],
+        reverse=True
+    )
 
     return result[:limit]

@@ -8,6 +8,13 @@ from app.core.logging import setup_logging
 from app.core.database import engine
 from app.models.base import Base
 
+# Importar todos os models para registrar as tabelas no Base.metadata
+from app.models.user import User
+from app.models.account import Account
+from app.models.category import Category
+from app.models.transaction import Transaction
+from app.models.budget import Budget
+
 
 # Inicializa sistema de logs
 setup_logging()
@@ -19,7 +26,7 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# ✅ CORS (necessário para React acessar a API)
+# CORS
 origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -33,7 +40,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 🔹 Cria todas as tabelas automaticamente
+# Cria todas as tabelas automaticamente
 Base.metadata.create_all(bind=engine)
 
 # Registrar rotas da API
