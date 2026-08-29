@@ -2,8 +2,9 @@ from sqlalchemy.orm import Session
 from datetime import date
 from typing import Optional
 from sqlalchemy import func, extract
-from app.models.category import Category
+from decimal import Decimal
 
+from app.models.category import Category
 from app.models.transaction import Transaction
 from app.schemas.enums import TransactionType
 from app.utils.pagination import paginate
@@ -15,7 +16,7 @@ def create_transaction(
     account_id: int,
     category_id: Optional[int],
     type: TransactionType,
-    amount: float,
+    amount: Decimal,
     description: Optional[str],
     date: date,
     status: str = "pending"
@@ -37,10 +38,6 @@ def create_transaction(
     db.refresh(transaction)
 
     return transaction
-
-
-from datetime import date
-from typing import Optional
 
 def get_transactions_by_user(
     db: Session,

@@ -1,6 +1,7 @@
 from pydantic import BaseModel, field_validator
 from datetime import date, datetime
 from typing import Optional, List
+from decimal import Decimal
 
 from app.schemas.enums import TransactionType
 
@@ -9,7 +10,7 @@ class TransactionCreate(BaseModel):
     account_id: int
     category_id: Optional[int] = None
     type: TransactionType
-    amount: float
+    amount: Decimal
     description: Optional[str] = None
     date: date
     status: Optional[str] = "pending"
@@ -27,7 +28,7 @@ class TransactionResponse(BaseModel):
     account_id: int
     category_id: Optional[int]
     type: TransactionType
-    amount: float
+    amount: Decimal
     description: Optional[str]
     date: date
     status: str
