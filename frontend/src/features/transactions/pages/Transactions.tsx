@@ -18,7 +18,7 @@ type Transaction = {
   account_id: number
   category_id: number | null
   type: "income" | "expense"
-  amount: number
+  amount: number | string
   description: string | null
   date: string
   status: TransactionStatus
@@ -142,7 +142,11 @@ export default function Transactions() {
 
     try {
 
-      let value = Number(amount)
+      let value = Number(
+        amount
+          .replace(/\./g, "")
+          .replace(",", ".")
+      )
 
       value = type === "expense"
         ? -Math.abs(value)
@@ -182,7 +186,11 @@ export default function Transactions() {
     await api.post("/transfers/", {
       from_account_id: Number(transferFrom),
       to_account_id: Number(transferTo),
-      amount: Number(transferAmount),
+      amount: Number(
+        transferAmount
+          .replace(/\./g, "")
+          .replace(",", ".")
+      ),
       description: transferDescription,
       date: transferDate
     })
@@ -231,11 +239,13 @@ export default function Transactions() {
 
   }
 
-  const formatCurrency = (value: number) =>
-    value.toLocaleString("pt-BR", {
-      style: "currency",
-      currency: "BRL"
-    })
+  const formatCurrency = (value: number | string | null | undefined) =>
+  Number(value ?? 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })
 
   const menuItem: React.CSSProperties = {
     padding: "10px 12px",
@@ -398,7 +408,7 @@ export default function Transactions() {
 
               const displayAmount =
                 t.type === "expense"
-                  ? formatCurrency(Math.abs(t.amount))
+                  ? formatCurrency(Math.abs(Number(t.amount)))
                   : formatCurrency(t.amount)
 
               return (
@@ -655,8 +665,9 @@ export default function Transactions() {
                 <label>Valor</label>
 
                 <input
-                  type="number"
-                  placeholder="0.00"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
@@ -767,8 +778,9 @@ export default function Transactions() {
                 <label>Valor</label>
 
                 <input
-                  type="number"
-                  placeholder="0.00"
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0,00"
                   value={transferAmount}
                   onChange={(e) => setTransferAmount(e.target.value)}
                 />
