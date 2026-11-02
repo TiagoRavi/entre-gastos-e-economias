@@ -22,6 +22,20 @@ class TransactionCreate(BaseModel):
             raise ValueError("Amount não pode ser 0.")
         return value
 
+class TransactionUpdate(BaseModel):
+    account_id: int
+    category_id: Optional[int] = None
+    type: TransactionType
+    amount: Decimal
+    description: Optional[str] = None
+    date: date
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount(cls, value):
+        if value == 0:
+            raise ValueError("Amount não pode ser 0.")
+        return value
 
 class TransactionResponse(BaseModel):
     id: int

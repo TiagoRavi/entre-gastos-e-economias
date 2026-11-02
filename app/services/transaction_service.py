@@ -13,6 +13,7 @@ from app.repositories.transaction_repository import (
     delete_transaction,
     get_transaction_by_id,
     get_transactions_by_user,
+    update_transaction,
 )
 from app.schemas.enums import TransactionType
 
@@ -83,6 +84,64 @@ def create_user_transaction(
 
     return transaction
 
+def update_user_transaction(
+    db: Session,
+    user_id: int,
+    transaction_id: int,
+    account_id: int,
+    category_id: Optional[int],
+    type: TransactionType,
+    amount: Decimal,
+    description: Optional[str],
+    date: date
+):
+    transaction = get_transaction_by_id(db, transaction_id)
+
+    if not transaction or transaction.user_id != user_id:
+        raise HTTPException(
+            status_code=404,
+            detail="Transação não encontrada."
+        )
+
+    account = get_account_by_id(db, account_id)
+
+    if not account or account.user_id != user_id:
+        raise HTTPException(
+            status_code=404,
+            detail="Conta não encontrada."
+        )
+
+    if category_id is not None:
+        category = get_category_by_id(db, category_id)
+
+        if not category or category.user_id != user_id:
+            raise HTTPException(
+                status_code=404,
+                detail="Categoria não encontrada."
+            )
+
+    if type == TransactionType.income and amount < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Receitas devem ter valor positivo."
+        )
+
+    if type == TransactionType.expense and amount > 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Despesas devem ter valor negativo."
+        )
+
+    return update_transaction(
+        db=db,
+        transaction=transaction,
+        account_id=account_id,
+        category_id=category_id,
+        type=type,
+        amount=amount,
+        description=description,
+        date=date
+    )
 
 def list_user_transactions(
     db: Session,

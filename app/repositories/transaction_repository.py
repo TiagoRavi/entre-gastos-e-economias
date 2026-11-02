@@ -126,6 +126,27 @@ def delete_transaction(
 
     return transaction
 
+def update_transaction(
+    db: Session,
+    transaction,
+    account_id: int,
+    category_id: Optional[int],
+    type: TransactionType,
+    amount: Decimal,
+    description: Optional[str],
+    date
+):
+    transaction.account_id = account_id
+    transaction.category_id = category_id
+    transaction.type = type
+    transaction.amount = amount
+    transaction.description = description
+    transaction.date = date
+
+    db.commit()
+    db.refresh(transaction)
+
+    return transaction
 
 def get_all_transactions_by_user(
     db: Session,

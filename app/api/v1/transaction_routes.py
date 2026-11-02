@@ -5,15 +5,17 @@ from app.core.dependencies import get_db, get_current_user
 
 from app.schemas.transaction_schema import (
     TransactionCreate,
+    TransactionUpdate,
     TransactionResponse,
-    TransactionListResponse
+    TransactionListResponse,
 )
 
 from app.services.transaction_service import (
     create_user_transaction,
     list_user_transactions,
     remove_user_transaction,
-    confirm_user_transaction
+    confirm_user_transaction,
+    update_user_transaction
 )
 
 from datetime import date
@@ -43,6 +45,24 @@ def create_transaction(
         status=transaction_data.status
     )
 
+@router.put("/{transaction_id}", response_model=TransactionResponse)
+def update_transaction_route(
+    transaction_id: int,
+    transaction_data: TransactionUpdate,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    return update_user_transaction(
+        db=db,
+        user_id=current_user.id,
+        transaction_id=transaction_id,
+        account_id=transaction_data.account_id,
+        category_id=transaction_data.category_id,
+        type=transaction_data.type,
+        amount=transaction_data.amount,
+        description=transaction_data.description,
+        date=transaction_data.date
+    )
 
 @router.get("/", response_model=TransactionListResponse)
 def list_transactions(

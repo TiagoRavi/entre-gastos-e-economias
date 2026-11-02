@@ -25,7 +25,11 @@ type Transaction = {
   category?: Category
 }
 
+// ESTADO:
 export default function Transactions() {
+
+  const [editingTransaction, setEditingTransaction] =
+  useState<Transaction | null>(null)
 
   const today = new Date().toISOString().slice(0, 10)
 
@@ -127,6 +131,33 @@ export default function Transactions() {
     setDate(today)
   }
 
+  const editTransaction = (transaction: Transaction) => {
+    setEditingTransaction(transaction)
+
+    setAccountId(String(transaction.account_id))
+
+    setCategoryId(
+      transaction.category_id
+        ? String(transaction.category_id)
+        : ""
+    )
+
+    setType(transaction.type)
+
+    setAmount(
+      Math.abs(Number(transaction.amount)).toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })
+    )
+
+    setDescription(transaction.description || "")
+    setDate(transaction.date)
+
+    setOpenMenuId(null)
+    setOpenModal(true)
+  }
+
   const getCategoryName = (categoryId: number | null) => {
 
     if (!categoryId) return "Sem categoria"
@@ -170,6 +201,51 @@ export default function Transactions() {
       console.error("Erro ao criar transação", error)
     }
 
+  }
+
+  const updateTransaction = async () => {
+    if (!editingTransaction || !accountId || !amount) {
+      alert("Preencha os campos obrigatórios.")
+      return
+    }
+
+    try {
+      const parsedAmount = Number(
+        amount
+          .replace(/\./g, "")
+          .replace(",", ".")
+      )
+
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        alert("Informe um valor válido.")
+        return
+      }
+
+      const value =
+        type === "expense"
+          ? -Math.abs(parsedAmount)
+          : Math.abs(parsedAmount)
+
+      await api.put(`/transactions/${editingTransaction.id}`, {
+        account_id: Number(accountId),
+        category_id: categoryId ? Number(categoryId) : null,
+        type,
+        amount: value,
+        description,
+        date
+      })
+
+      resetForm()
+      setEditingTransaction(null)
+
+      await loadTransactions()
+
+      setOpenModal(false)
+
+    } catch (error) {
+      console.error("Erro ao atualizar transação:", error)
+      alert("Não foi possível atualizar a transação.")
+    }
   }
 
   const createTransfer = async () => {
@@ -319,6 +395,14 @@ export default function Transactions() {
           className="button-primary"
           onClick={(e) => {
             e.stopPropagation()
+
+            // Limpa qualquer edição anterior
+            setEditingTransaction(null)
+
+            // Limpa os campos do formulário
+            resetForm()
+
+            // Abre o modal de criação
             setOpenModal(true)
           }}
         >
@@ -487,10 +571,7 @@ export default function Transactions() {
                         )}
 
                         <button
-                          onClick={() => {
-                            alert("Editar em breve")
-                            setOpenMenuId(null)
-                          }}
+                          onClick={() => editTransaction(t)}
                           style={menuItem}
                         >
                           ✏️ Editar
@@ -583,7 +664,14 @@ export default function Transactions() {
 
       {openModal && (
 
-        <div className="modal-overlay" onClick={() => setOpenModal(false)}>
+        <div
+          className="modal-overlay"
+          onClick={() => {
+            setOpenModal(false)
+            setEditingTransaction(null)
+            resetForm()
+          }}
+        >
 
           <div
             className="modal-container"
@@ -591,7 +679,11 @@ export default function Transactions() {
           >
 
             <div className="modal-header">
-              <h2>Nova Transação</h2>
+              <h2>
+                {editingTransaction
+                ? "Editar Transação"
+                : "Nova Transação"}
+                </h2>
 
               <button
                 className="modal-close"
@@ -703,9 +795,15 @@ export default function Transactions() {
 
               <button
                 className="button-primary"
-                onClick={createTransaction}
+                onClick={
+                  editingTransaction
+                    ? updateTransaction
+                    : createTransaction
+                }
               >
-                Adicionar Transação
+                {editingTransaction
+                  ? "Salvar Alterações"
+                  : "Adicionar Transação"}
               </button>
 
             </div>
@@ -819,7 +917,11 @@ export default function Transactions() {
 
               <button
                 className="button-secondary"
-                onClick={() => setOpenTransferModal(false)}
+                onClick={() => {
+                  setOpenModal(false)
+                  setEditingTransaction(null)
+                  resetForm()
+                }}
               >
                 Cancelar
               </button>
