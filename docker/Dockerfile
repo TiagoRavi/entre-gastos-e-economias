@@ -16,11 +16,11 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Copiar requirements
-COPY requirements.txt .
+COPY requirements.txt requirements.lock.txt ./
 
 # Instalar dependências Python
 RUN pip install --upgrade pip
-RUN pip install -r requirements.txt
+RUN pip install -r requirements.txt -c requirements.lock.txt
 
 # Copiar projeto
 COPY . .

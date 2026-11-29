@@ -5,8 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.logging import setup_logging
-from app.core.database import engine
-from app.models.base import Base
 
 # Importar todos os models para registrar as tabelas no Base.metadata
 from app.models.user import User
@@ -40,8 +38,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Cria todas as tabelas automaticamente
-Base.metadata.create_all(bind=engine)
 
 # Registrar rotas da API
 app.include_router(api_router)
