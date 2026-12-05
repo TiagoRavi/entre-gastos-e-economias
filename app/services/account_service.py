@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.clock import hoje_local
 from app.models.transaction import Transaction
 from app.repositories.account_repository import (
     create_account,
@@ -35,46 +36,39 @@ def list_user_accounts(
     db: Session,
     user_id: int,
 ):
+    """Lista as contas com o saldo ATUAL.
+
+    Regra R1: saldo = saldo inicial + transações CONFIRMADAS com data até hoje
+    (fuso de São Paulo). Pendentes e lançamentos futuros só entram na previsão.
+    As despesas já são gravadas negativas, então basta somar os valores.
+    """
     accounts = get_accounts_by_user(db, user_id)
 
-    result = []
+    if not accounts:
+        return []
+
+    totais = dict(
+        db.query(
+            Transaction.account_id,
+            func.coalesce(func.sum(Transaction.amount), Decimal("0.00")),
+        )
+        .filter(
+            Transaction.user_id == user_id,
+            Transaction.account_id.in_([a.id for a in accounts]),
+            Transaction.status == "confirmed",
+            Transaction.date <= hoje_local(),
+        )
+        .group_by(Transaction.account_id)
+        .all()
+    )
 
     for account in accounts:
-
-        income = db.query(
-            func.coalesce(
-                func.sum(Transaction.amount),
-                Decimal("0.00"),
-            )
-        ).filter(
-            Transaction.account_id == account.id,
-            Transaction.type == "income",
-        ).scalar()
-
-        expense = db.query(
-            func.coalesce(
-                func.sum(Transaction.amount),
-                Decimal("0.00"),
-            )
-        ).filter(
-            Transaction.account_id == account.id,
-            Transaction.type == "expense",
-        ).scalar()
-
-        income = income or Decimal("0.00")
-        expense = expense or Decimal("0.00")
-
-        balance = (
-            account.initial_balance
-            + income
-            + expense
+        account.balance = (
+            (account.initial_balance or Decimal("0.00"))
+            + totais.get(account.id, Decimal("0.00"))
         )
 
-        account.balance = balance
-
-        result.append(account)
-
-    return result
+    return accounts
 
 
 def remove_user_account(

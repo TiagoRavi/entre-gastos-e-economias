@@ -125,6 +125,7 @@ def get_budget_summary_by_user(
             (Transaction.category_id == Category.id)
             & (Transaction.user_id == user_id)
             & (Transaction.type == "expense")
+            & (Transaction.status == "confirmed")
             & (
                 func.extract("month", Transaction.date)
                 == Budget.month

@@ -39,7 +39,6 @@ def test_receita_deve_ser_positiva_e_despesa_negativa(client, alice):
 
 # ---------- R1: pendente só afeta previsão ----------
 
-@pytest.mark.xfail(reason="R1: saldo da conta hoje soma pendentes")
 def test_r1_saldo_da_conta_ignora_pendentes(client, alice):
     acc = make_account(client, alice, initial_balance="100.00")["id"]
     make_tx(client, alice, acc, "50.00", type="income", status="confirmed")
@@ -47,7 +46,6 @@ def test_r1_saldo_da_conta_ignora_pendentes(client, alice):
     assert _saldo(client, alice, acc) == Decimal("150.00")
 
 
-@pytest.mark.xfail(reason="Confirmada com data futura não deve entrar no saldo atual")
 def test_saldo_atual_ignora_confirmada_futura(client, alice):
     acc = make_account(client, alice, initial_balance="100.00")["id"]
     make_tx(client, alice, acc, "-40.00", status="confirmed", day=HOJE + timedelta(days=10))
@@ -133,7 +131,6 @@ def test_excluir_conta_com_transacoes_preserva_historico(client, alice):
 
 # ---------- orçamento: gasto só de confirmadas ----------
 
-@pytest.mark.xfail(reason="Orçamento: 'gasto' deve contar só confirmadas")
 def test_orcamento_gasto_so_confirmadas(client, alice):
     acc = make_account(client, alice)["id"]
     cat = make_category(client, alice, "Mercado")["id"]
@@ -145,3 +142,26 @@ def test_orcamento_gasto_so_confirmadas(client, alice):
     assert r.status_code == 201, r.text
     resumo = client.get(f"{API}/budgets/summary", headers=alice.headers).json()
     assert abs(dec(resumo[0]["spent"])) == Decimal("30.00")
+
+
+# ---------- R1: saldo atual (casos que já devem valer) ----------
+
+def test_saldo_soma_confirmadas_ate_hoje(client, alice):
+    acc = make_account(client, alice, initial_balance="100.00")["id"]
+    make_tx(client, alice, acc, "300.00", type="income", status="confirmed")
+    make_tx(client, alice, acc, "-120.50", type="expense", status="confirmed")
+    make_tx(client, alice, acc, "-1000.00", type="expense", status="pending")
+    assert _saldo(client, alice, acc) == Decimal("279.50")
+
+
+def test_saldo_de_cada_conta_e_independente(client, alice):
+    a = make_account(client, alice, "A", initial_balance="10.00")["id"]
+    b = make_account(client, alice, "B", initial_balance="20.00")["id"]
+    make_tx(client, alice, a, "5.00", type="income", status="confirmed")
+    make_tx(client, alice, b, "-8.00", type="expense", status="confirmed")
+    assert _saldo(client, alice, a) == Decimal("15.00")
+    assert _saldo(client, alice, b) == Decimal("12.00")
+
+
+def test_listar_contas_sem_contas(client, alice):
+    assert list_accounts(client, alice) == []

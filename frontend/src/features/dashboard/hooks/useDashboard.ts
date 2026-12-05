@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { dashboardService } from "../services/dashboardService"
+import { currentMonthLocal } from "../../../shared/utils/date"
 import { mapCashflow, mapCategoryPieData } from "../utils/dashboardMappers"
 import type {
   Cashflow,
@@ -8,7 +9,7 @@ import type {
   SummaryData,
 } from "../types/dashboard.types"
 
-const getCurrentMonth = () => new Date().toISOString().slice(0, 7)
+const getCurrentMonth = currentMonthLocal
 
 type Scope = "monthly" | "accumulated"
 

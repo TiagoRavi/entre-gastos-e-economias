@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { api } from "../../../api/client"
+import { todayLocal } from "../../../shared/utils/date"
 
 type Account = {
   id: number
@@ -31,7 +32,7 @@ export default function Transactions() {
   const [editingTransaction, setEditingTransaction] =
   useState<Transaction | null>(null)
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayLocal()
 
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])

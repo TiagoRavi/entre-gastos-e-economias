@@ -1,8 +1,12 @@
+import re
 from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
+
+from app.core.clock import hoje_local
 
 from app.repositories.account_repository import get_accounts_by_user
 from app.repositories.transaction_repository import get_all_transactions_by_user
@@ -18,13 +22,20 @@ from app.domain.indicators.top_expenses_indicator import calculate_top_expenses
 from app.domain.indicators.top_incomes_indicator import calculate_top_incomes
 
 
+_MES_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
+
+
 def _resolve_month(month: str | None = None) -> tuple[int, int, str]:
     if month:
-        year, m = month.split("-")
-        year = int(year)
-        m = int(m)
+        achou = _MES_RE.match(month.strip())
+        if not achou:
+            raise HTTPException(
+                status_code=422,
+                detail="Mês inválido. Use o formato AAAA-MM.",
+            )
+        year, m = int(achou.group(1)), int(achou.group(2))
     else:
-        now = datetime.utcnow().date()
+        now = hoje_local()  # dia em São Paulo, não em UTC
         year = now.year
         m = now.month
 
