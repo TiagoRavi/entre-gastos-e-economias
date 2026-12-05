@@ -11,6 +11,7 @@ from app.repositories.category_repository import get_category_by_id
 from app.repositories.transaction_repository import (
     create_transaction,
     delete_transaction,
+    delete_transactions_by_transfer_id,
     get_transaction_by_id,
     get_transactions_by_user,
     update_transaction,
@@ -101,6 +102,13 @@ def update_user_transaction(
         raise HTTPException(
             status_code=404,
             detail="Transação não encontrada."
+        )
+
+    if transaction.transfer_id is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="Esta transação faz parte de uma transferência. "
+                   "Edite a transferência (PUT /transfers/{id})."
         )
 
     account = get_account_by_id(db, account_id)
@@ -231,6 +239,15 @@ def remove_user_transaction(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Not authorized",
         )
+
+    if transaction.transfer_id is not None:
+        # transferência: as duas pontas saem juntas
+        delete_transactions_by_transfer_id(
+            db,
+            user_id,
+            transaction.transfer_id,
+        )
+        return {"message": "Transfer deleted"}
 
     delete_transaction(
         db,

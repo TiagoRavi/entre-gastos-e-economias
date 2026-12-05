@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Integer, ForeignKey, Date, Numeric
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship, validates
 
 from app.models.base import BaseModel
@@ -50,6 +51,13 @@ class Transaction(BaseModel):
         String(20),
         nullable=False,
         default="pending"
+    )
+
+    # Liga as duas pontas de uma transferência (NULL = transação comum)
+    transfer_id = Column(
+        UUID(as_uuid=True),
+        nullable=True,
+        index=True
     )
 
     # 🔗 Relationships

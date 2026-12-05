@@ -66,7 +66,12 @@ def _load_all_transactions(
     db: Session,
     user_id: int,
 ):
-    return get_all_transactions_by_user(db, user_id)
+    # Transferências só movem dinheiro entre contas: não são receita nem despesa.
+    return [
+        t
+        for t in get_all_transactions_by_user(db, user_id)
+        if getattr(t, "transfer_id", None) is None
+    ]
 
 
 def _load_monthly_transactions(
@@ -74,7 +79,7 @@ def _load_monthly_transactions(
     user_id: int,
     month: str | None = None,
 ):
-    transactions = get_all_transactions_by_user(db, user_id)
+    transactions = _load_all_transactions(db, user_id)
 
     year, m, _ = _resolve_month(month)
 

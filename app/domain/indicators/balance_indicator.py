@@ -8,10 +8,6 @@ def calculate_balance(transactions):
 
     for t in transactions:
 
-        # ignora transferências
-        if "transfer" in (t.description or "").lower():
-            continue
-
         amount = Decimal(str(t.amount))
 
         if t.type == "income":

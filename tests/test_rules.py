@@ -88,7 +88,6 @@ def test_r2_transferencia_invalida(client, alice):
     assert list_tx(client, alice) == []
 
 
-@pytest.mark.xfail(reason="R2 (decisão A): transferência deve nascer confirmada")
 def test_r2_transferencia_nasce_confirmada(client, alice):
     a = make_account(client, alice, initial_balance="500.00")["id"]
     b = make_account(client, alice)["id"]
@@ -96,7 +95,6 @@ def test_r2_transferencia_nasce_confirmada(client, alice):
     assert {t["status"] for t in list_tx(client, alice)} == {"confirmed"}
 
 
-@pytest.mark.xfail(reason="R2: hoje a exclusão de transferência é detectada pela descrição")
 def test_r2_transferencia_nao_vira_receita_nem_despesa(client, alice):
     a = make_account(client, alice, initial_balance="500.00")["id"]
     b = make_account(client, alice)["id"]
@@ -108,7 +106,6 @@ def test_r2_transferencia_nao_vira_receita_nem_despesa(client, alice):
     assert dec(m["expense"]) == Decimal("0.00")
 
 
-@pytest.mark.xfail(reason="R2: excluir uma ponta deve excluir o par (transfer_id)")
 def test_r2_excluir_uma_ponta_exclui_o_par(client, alice):
     a = make_account(client, alice, initial_balance="500.00")["id"]
     b = make_account(client, alice)["id"]

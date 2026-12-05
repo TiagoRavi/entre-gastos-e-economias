@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from fastapi import HTTPException, status
@@ -7,7 +8,35 @@ from app.models.account import Account
 from app.models.transaction import Transaction
 
 
+def _exigir_contas_do_usuario(db: Session, user_id: int, ids: list[int]) -> None:
+    # Ambas as contas precisam existir e pertencer ao usuário.
+    # A mesma resposta (404) vale para "não existe" e "é de outro usuário".
+    donas = (
+        db.query(Account.id)
+        .filter(Account.user_id == user_id, Account.id.in_(ids))
+        .count()
+    )
+    if donas != len(set(ids)):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Account not found",
+        )
+
+
+def _validar(from_account_id: int, to_account_id: int, amount: Decimal) -> None:
+    if from_account_id == to_account_id:
+        raise ValueError("Cannot transfer to the same account")
+
+    if amount <= 0:
+        raise ValueError("Transfer amount must be positive")
+
+
 class TransferService:
+    """Transferência = duas transações ligadas pelo mesmo transfer_id.
+
+    Nasce CONFIRMADA (dinheiro que só muda de conta), não conta como receita
+    nem despesa nos indicadores e é criada/editada/excluída sempre em par.
+    """
 
     @staticmethod
     def transfer(
@@ -19,31 +48,11 @@ class TransferService:
         date,
         description: str | None = None
     ):
+        _validar(from_account_id, to_account_id, amount)
+        _exigir_contas_do_usuario(db, user_id, [from_account_id, to_account_id])
 
-        if from_account_id == to_account_id:
-            raise ValueError("Cannot transfer to the same account")
+        transfer_id = uuid.uuid4()
 
-        if amount <= 0:
-            raise ValueError("Transfer amount must be positive")
-
-        # Ambas as contas precisam existir e pertencer ao usuário.
-        # A mesma resposta (404) vale para "não existe" e "é de outro usuário".
-        owned_accounts = (
-            db.query(Account.id)
-            .filter(
-                Account.user_id == user_id,
-                Account.id.in_([from_account_id, to_account_id]),
-            )
-            .count()
-        )
-
-        if owned_accounts != 2:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Account not found",
-            )
-
-        # Débito conta origem
         debit_transaction = Transaction(
             user_id=user_id,
             account_id=from_account_id,
@@ -51,10 +60,11 @@ class TransferService:
             amount=-amount,
             description=description or "Transfer out",
             date=date,
-            category_id=None
+            category_id=None,
+            status="confirmed",
+            transfer_id=transfer_id,
         )
 
-        # Crédito conta destino
         credit_transaction = Transaction(
             user_id=user_id,
             account_id=to_account_id,
@@ -62,15 +72,72 @@ class TransferService:
             amount=amount,
             description=description or "Transfer in",
             date=date,
-            category_id=None
+            category_id=None,
+            status="confirmed",
+            transfer_id=transfer_id,
         )
 
         db.add(debit_transaction)
         db.add(credit_transaction)
 
         db.commit()
+        db.refresh(debit_transaction)
+        db.refresh(credit_transaction)
 
         return {
+            "transfer_id": transfer_id,
             "from_transaction": debit_transaction,
-            "to_transaction": credit_transaction
+            "to_transaction": credit_transaction,
+        }
+
+    @staticmethod
+    def update(
+        db: Session,
+        user_id: int,
+        transfer_id: uuid.UUID,
+        from_account_id: int,
+        to_account_id: int,
+        amount: Decimal,
+        date,
+        description: str | None = None
+    ):
+        """Edita as duas pontas de uma vez (valor, data, contas, descrição)."""
+        pontas = (
+            db.query(Transaction)
+            .filter(
+                Transaction.user_id == user_id,
+                Transaction.transfer_id == transfer_id,
+            )
+            .all()
+        )
+        saida = next((t for t in pontas if t.type == "expense"), None)
+        entrada = next((t for t in pontas if t.type == "income"), None)
+
+        if len(pontas) != 2 or saida is None or entrada is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Transfer not found",
+            )
+
+        _validar(from_account_id, to_account_id, amount)
+        _exigir_contas_do_usuario(db, user_id, [from_account_id, to_account_id])
+
+        saida.account_id = from_account_id
+        saida.amount = -amount
+        saida.date = date
+        saida.description = description or "Transfer out"
+
+        entrada.account_id = to_account_id
+        entrada.amount = amount
+        entrada.date = date
+        entrada.description = description or "Transfer in"
+
+        db.commit()
+        db.refresh(saida)
+        db.refresh(entrada)
+
+        return {
+            "transfer_id": transfer_id,
+            "from_transaction": saida,
+            "to_transaction": entrada,
         }

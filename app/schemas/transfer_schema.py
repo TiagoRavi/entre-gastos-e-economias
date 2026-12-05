@@ -1,7 +1,11 @@
-from pydantic import BaseModel
-from decimal import Decimal
 from datetime import date
+from decimal import Decimal
 from typing import Optional
+from uuid import UUID
+
+from pydantic import BaseModel
+
+from app.schemas.transaction_schema import TransactionResponse
 
 
 class TransferCreate(BaseModel):
@@ -10,3 +14,9 @@ class TransferCreate(BaseModel):
     amount: Decimal
     description: Optional[str] = None
     date: date
+
+
+class TransferResponse(BaseModel):
+    transfer_id: UUID
+    from_transaction: TransactionResponse
+    to_transaction: TransactionResponse

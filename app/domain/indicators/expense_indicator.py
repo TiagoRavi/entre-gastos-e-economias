@@ -32,9 +32,6 @@ def calculate_expenses_by_category(transactions):
         if _normalize_status(getattr(transaction, "status", None)) != "confirmed":
             continue
 
-        if "transfer" in (transaction.description or "").lower():
-            continue
-
         category_name = (
             transaction.category.name
             if getattr(transaction, "category", None)

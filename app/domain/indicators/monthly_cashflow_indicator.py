@@ -34,9 +34,6 @@ def calculate_monthly_cashflow(transactions, month=None):
         if _normalize_status(getattr(t, "status", None)) != "confirmed":
             continue
 
-        if "transfer" in (t.description or "").lower():
-            continue
-
         key = f"{t.date.year}-{t.date.month:02d}"
         tx_type = _normalize_transaction_type(t.type)
         amount = Decimal(str(t.amount))

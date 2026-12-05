@@ -2,6 +2,7 @@ from pydantic import BaseModel, field_validator
 from datetime import date, datetime
 from typing import Optional, List
 from decimal import Decimal
+from uuid import UUID
 
 from app.schemas.enums import TransactionType
 
@@ -46,6 +47,7 @@ class TransactionResponse(BaseModel):
     description: Optional[str]
     date: date
     status: str
+    transfer_id: Optional[UUID] = None
     created_at: datetime
 
     class Config:

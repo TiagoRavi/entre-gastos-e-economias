@@ -182,3 +182,26 @@ def get_incomes_grouped_by_category(
         .order_by(func.sum(Transaction.amount).desc())
         .all()
     )
+
+
+def delete_transactions_by_transfer_id(
+    db: Session,
+    user_id: int,
+    transfer_id,
+) -> int:
+    """Exclui as duas pontas de uma transferência de uma vez (1 commit)."""
+    pontas = (
+        db.query(Transaction)
+        .filter(
+            Transaction.user_id == user_id,
+            Transaction.transfer_id == transfer_id,
+        )
+        .all()
+    )
+
+    for ponta in pontas:
+        db.delete(ponta)
+
+    db.commit()
+
+    return len(pontas)

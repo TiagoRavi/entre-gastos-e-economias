@@ -32,9 +32,6 @@ def calculate_top_expenses(transactions, limit: int = 5):
         if _normalize_status(getattr(t, "status", None)) != "confirmed":
             continue
 
-        if "transfer" in (t.description or "").lower():
-            continue
-
         category_name = (
             t.category.name
             if getattr(t, "category", None)

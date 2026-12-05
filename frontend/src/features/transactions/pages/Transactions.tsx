@@ -23,6 +23,7 @@ type Transaction = {
   description: string | null
   date: string
   status: TransactionStatus
+  transfer_id?: string | null
   category?: Category
 }
 
@@ -290,7 +291,7 @@ export default function Transactions() {
 
   const deleteTransaction = async (id: number) => {
 
-    if (!confirm("Deseja excluir esta transação?")) return
+    if (!confirm("Deseja excluir esta transação? (Se for uma transferência, as duas pontas serão excluídas.)")) return
 
     try {
 
@@ -503,7 +504,7 @@ export default function Transactions() {
                   <td style={{ padding: "12px 16px" }}>{dateFormatted}</td>
 
                   <td style={{ padding: "12px 16px" }}>
-                    {t.description || "Sem descrição"}
+                    {t.transfer_id ? "⇄ " : ""}{t.description || "Sem descrição"}
                   </td>
 
                   <td style={{ padding: "12px 16px", color: "#6b7280" }}>
@@ -571,12 +572,14 @@ export default function Transactions() {
                           </button>
                         )}
 
-                        <button
-                          onClick={() => editTransaction(t)}
-                          style={menuItem}
-                        >
-                          ✏️ Editar
-                        </button>
+                        {!t.transfer_id && (
+                          <button
+                            onClick={() => editTransaction(t)}
+                            style={menuItem}
+                          >
+                            ✏️ Editar
+                          </button>
+                        )}
 
                         <button
                           onClick={async () => {
