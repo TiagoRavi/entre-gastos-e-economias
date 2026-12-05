@@ -1,0 +1,27 @@
+# Uso:  docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test run --rm tests
+services:
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # NÃO usa .env: o banco de teste e a chave são definidos aqui.
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/finance_test
+      SECRET_KEY: chave-somente-para-testes-nao-usar-em-producao
+      HOME: /tmp
+      PYTHONUSERBASE: /tmp/pyuser
+      PIP_CACHE_DIR: /tmp/pipcache
+    volumes:
+      - ./tests:/app/tests:ro
+      - ./pytest.ini:/app/pytest.ini:ro
+      - ./requirements-dev.txt:/app/requirements-dev.txt:ro
+      - ./requirements.lock.txt:/app/requirements.lock.txt:ro
+    entrypoint: []
+    command: >
+      sh -c "pip install -q --user -r requirements-dev.txt -c requirements.lock.txt
+      && python -m pytest"
+    restart: "no"

@@ -3,7 +3,7 @@ from decimal import Decimal
 from math import ceil
 from typing import Optional
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, status as http_status
 from sqlalchemy.orm import Session
 
 from app.repositories.account_repository import get_account_by_id
@@ -33,13 +33,13 @@ def create_user_transaction(
 
     if not account:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Account not found",
         )
 
     if account.user_id != user_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Not authorized",
         )
 
@@ -48,25 +48,25 @@ def create_user_transaction(
 
         if not category:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
+                status_code=http_status.HTTP_404_NOT_FOUND,
                 detail="Category not found",
             )
 
         if category.user_id != user_id:
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
+                status_code=http_status.HTTP_403_FORBIDDEN,
                 detail="Not authorized",
             )
 
     if type == TransactionType.income and amount < Decimal("0.00"):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail="Income must be positive",
         )
 
     if type == TransactionType.expense and amount > Decimal("0.00"):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=http_status.HTTP_400_BAD_REQUEST,
             detail="Expense must be negative",
         )
 
@@ -192,13 +192,13 @@ def confirm_user_transaction(
 
     if not transaction:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Transaction not found",
         )
 
     if transaction.user_id != user_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Not authorized",
         )
 
@@ -222,13 +222,13 @@ def remove_user_transaction(
 
     if not transaction:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Transaction not found",
         )
 
     if transaction.user_id != user_id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Not authorized",
         )
 
