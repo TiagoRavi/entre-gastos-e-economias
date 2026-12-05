@@ -64,3 +64,17 @@ def alice(client) -> User:
 @pytest.fixture()
 def bob(client) -> User:
     return register_and_login(client, "Bob", "bob@exemplo-teste.com")
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limit():
+    from app.api.v1.auth_routes import login_limiter
+    login_limiter.limpar()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limit():
+    from app.api.v1.auth_routes import login_limiter
+    login_limiter.limpar()
+    yield
