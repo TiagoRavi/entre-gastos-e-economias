@@ -1,6 +1,9 @@
-from sqlalchemy.orm import Session
 from decimal import Decimal
 
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.models.account import Account
 from app.models.transaction import Transaction
 
 
@@ -22,6 +25,23 @@ class TransferService:
 
         if amount <= 0:
             raise ValueError("Transfer amount must be positive")
+
+        # Ambas as contas precisam existir e pertencer ao usuário.
+        # A mesma resposta (404) vale para "não existe" e "é de outro usuário".
+        owned_accounts = (
+            db.query(Account.id)
+            .filter(
+                Account.user_id == user_id,
+                Account.id.in_([from_account_id, to_account_id]),
+            )
+            .count()
+        )
+
+        if owned_accounts != 2:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Account not found",
+            )
 
         # Débito conta origem
         debit_transaction = Transaction(
