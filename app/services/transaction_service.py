@@ -19,6 +19,44 @@ from app.repositories.transaction_repository import (
 from app.schemas.enums import TransactionType
 
 
+def _valor_com_sinal(type: TransactionType, amount: Decimal) -> Decimal:
+    """Regra do sinal: receita positiva, despesa negativa.
+
+    O cliente pode mandar o valor positivo; a despesa é gravada negativa.
+    Despesa já negativa continua aceita. Receita negativa é recusada.
+    """
+    if type == TransactionType.income:
+        if amount < 0:
+            raise HTTPException(
+                status_code=http_status.HTTP_400_BAD_REQUEST,
+                detail="Receitas devem ter valor positivo.",
+            )
+        return amount
+    return -abs(amount)
+
+
+def _exigir_categoria(db: Session, user_id: int, category_id: int | None,
+                      type: TransactionType) -> None:
+    """Categoria (se houver) precisa ser do usuário e do mesmo tipo."""
+    if category_id is None:
+        return
+
+    category = get_category_by_id(db, category_id)
+
+    if not category or category.user_id != user_id:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Categoria não encontrada.",
+        )
+
+    if category.type != type.value:
+        tipo = "receita" if type == TransactionType.income else "despesa"
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail=f"Escolha uma categoria de {tipo} para esta transação.",
+        )
+
+
 def create_user_transaction(
     db: Session,
     user_id: int,
@@ -36,7 +74,7 @@ def create_user_transaction(
     if not account or account.archived_at is not None:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Account not found",
+            detail="Conta não encontrada.",
         )
 
     if account.user_id != user_id:
@@ -45,32 +83,8 @@ def create_user_transaction(
             detail="Not authorized",
         )
 
-    if category_id:
-        category = get_category_by_id(db, category_id)
-
-        if not category:
-            raise HTTPException(
-                status_code=http_status.HTTP_404_NOT_FOUND,
-                detail="Category not found",
-            )
-
-        if category.user_id != user_id:
-            raise HTTPException(
-                status_code=http_status.HTTP_403_FORBIDDEN,
-                detail="Not authorized",
-            )
-
-    if type == TransactionType.income and amount < Decimal("0.00"):
-        raise HTTPException(
-            status_code=http_status.HTTP_400_BAD_REQUEST,
-            detail="Income must be positive",
-        )
-
-    if type == TransactionType.expense and amount > Decimal("0.00"):
-        raise HTTPException(
-            status_code=http_status.HTTP_400_BAD_REQUEST,
-            detail="Expense must be negative",
-        )
+    _exigir_categoria(db, user_id, category_id, type)
+    amount = _valor_com_sinal(type, amount)
 
     transaction = create_transaction(
         db=db,
@@ -127,26 +141,8 @@ def update_user_transaction(
             detail="Conta não encontrada."
         )
 
-    if category_id is not None:
-        category = get_category_by_id(db, category_id)
-
-        if not category or category.user_id != user_id:
-            raise HTTPException(
-                status_code=404,
-                detail="Categoria não encontrada."
-            )
-
-    if type == TransactionType.income and amount < 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Receitas devem ter valor positivo."
-        )
-
-    if type == TransactionType.expense and amount > 0:
-        raise HTTPException(
-            status_code=400,
-            detail="Despesas devem ter valor negativo."
-        )
+    _exigir_categoria(db, user_id, category_id, type)
+    amount = _valor_com_sinal(type, amount)
 
     return update_transaction(
         db=db,
@@ -209,7 +205,7 @@ def confirm_user_transaction(
     if not transaction:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Transaction not found",
+            detail="Transação não encontrada.",
         )
 
     if transaction.user_id != user_id:
@@ -239,7 +235,7 @@ def remove_user_transaction(
     if not transaction:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Transaction not found",
+            detail="Transação não encontrada.",
         )
 
     if transaction.user_id != user_id:

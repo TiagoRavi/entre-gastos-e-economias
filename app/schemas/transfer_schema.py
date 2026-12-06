@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.transaction_schema import TransactionResponse
 
@@ -11,8 +11,8 @@ from app.schemas.transaction_schema import TransactionResponse
 class TransferCreate(BaseModel):
     from_account_id: int
     to_account_id: int
-    amount: Decimal
-    description: Optional[str] = None
+    amount: Decimal = Field(max_digits=12, decimal_places=2)
+    description: Optional[str] = Field(None, max_length=255)
     date: date
 
 

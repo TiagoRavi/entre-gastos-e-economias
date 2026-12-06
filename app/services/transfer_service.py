@@ -29,16 +29,16 @@ def _exigir_contas_do_usuario(
     if validas != set(ids):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Account not found",
+            detail="Conta não encontrada.",
         )
 
 
 def _validar(from_account_id: int, to_account_id: int, amount: Decimal) -> None:
     if from_account_id == to_account_id:
-        raise ValueError("Cannot transfer to the same account")
+        raise ValueError("Escolha contas diferentes para origem e destino.")
 
     if amount <= 0:
-        raise ValueError("Transfer amount must be positive")
+        raise ValueError("O valor da transferência deve ser maior que zero.")
 
 
 class TransferService:
@@ -126,7 +126,7 @@ class TransferService:
         if len(pontas) != 2 or saida is None or entrada is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Transfer not found",
+                detail="Transferência não encontrada.",
             )
 
         _validar(from_account_id, to_account_id, amount)

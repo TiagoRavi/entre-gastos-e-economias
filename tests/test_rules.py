@@ -27,6 +27,7 @@ def _saldo(client, user, account_id):
 # ---------- validações de sinal (já existem) ----------
 
 def test_receita_deve_ser_positiva_e_despesa_negativa(client, alice):
+    # O backend aplica o sinal: despesa enviada positiva é gravada negativa.
     acc = make_account(client, alice)["id"]
     base = {"account_id": acc, "date": HOJE.isoformat()}
     r = client.post(f"{API}/transactions/", headers=alice.headers,
@@ -34,7 +35,8 @@ def test_receita_deve_ser_positiva_e_despesa_negativa(client, alice):
     assert r.status_code == 400
     r = client.post(f"{API}/transactions/", headers=alice.headers,
                     json={**base, "type": "expense", "amount": "10.00"})
-    assert r.status_code == 400
+    assert r.status_code == 200, r.text
+    assert dec(r.json()["amount"]) == Decimal("-10.00")
     r = client.post(f"{API}/transactions/", headers=alice.headers,
                     json={**base, "type": "expense", "amount": "0"})
     assert r.status_code == 422
