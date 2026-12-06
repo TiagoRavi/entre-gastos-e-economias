@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { apiErrorMessage, useBudgets } from "../hooks/useBudgets"
-import type { BudgetItem, BudgetStatus } from "../hooks/useBudgets"
+import type { BudgetItem, BudgetStatus, MonthStatus } from "../hooks/useBudgets"
 import { useCategories } from "../../categories/hooks/useCategories"
 import { formatBRL, isNegative, withoutSign } from "../../../shared/utils/money"
 import "../budgets.css"
@@ -29,6 +29,13 @@ const STATUS_VIEW: Record<BudgetStatus, { label: string; icon: string; className
   ok: { label: "Dentro do limite", icon: "✓", className: "is-ok" },
   attention: { label: "Atenção", icon: "!", className: "is-attention" },
   exceeded: { label: "Estourou", icon: "✕", className: "is-exceeded" }
+}
+
+// Explica o que é a sobra em cada situação do mês (vinda da API).
+const MONTH_NOTE: Record<MonthStatus, string> = {
+  closed: "Mês fechado: o que sobrou de cada orçamento virou economia, já descontados os estouros.",
+  open: "Mês em andamento: as sobras viram economia quando o mês fechar.",
+  future: "Mês futuro: aqui fica só o planejado."
 }
 
 export default function Budgets() {
@@ -108,13 +115,28 @@ export default function Budgets() {
               <span>Gasto</span>
               <strong>{formatBRL(summary.totals.spent)}</strong>
             </div>
-            <div className="card total-card">
-              <span>{isNegative(summary.totals.remaining) ? "Acima do orçado" : "Restante"}</span>
-              <strong className={isNegative(summary.totals.remaining) ? "text-exceeded" : undefined}>
-                {formatBRL(withoutSign(summary.totals.remaining))}
-              </strong>
-            </div>
+            {summary.totals.savings !== null ? (
+              <div className="card total-card">
+                <span>{isNegative(summary.totals.savings) ? "Estourou no mês" : "Economia do mês"}</span>
+                <strong className={isNegative(summary.totals.savings) ? "text-exceeded" : "text-saved"}>
+                  {formatBRL(withoutSign(summary.totals.savings))}
+                </strong>
+              </div>
+            ) : (
+              <div className="card total-card">
+                <span>{isNegative(summary.totals.remaining) ? "Acima do orçado" : "Restante"}</span>
+                <strong className={isNegative(summary.totals.remaining) ? "text-exceeded" : undefined}>
+                  {formatBRL(withoutSign(summary.totals.remaining))}
+                </strong>
+              </div>
+            )}
           </section>
+
+          {summary.items.length > 0 && (
+            <p className="budgets-muted" style={{ margin: "-8px 0 0" }}>
+              {MONTH_NOTE[summary.month_status]}
+            </p>
+          )}
 
           <div className="budgets-layout">
             <section className="budgets-list" aria-label="Orçamentos do mês">
@@ -155,7 +177,9 @@ export default function Budgets() {
 
                     <div className="budget-card-bottom">
                       <span>
-                        {item.status === "exceeded"
+                        {item.savings !== null && !isNegative(item.savings)
+                          ? <>Economizou <strong className="text-saved">{formatBRL(item.savings)}</strong></>
+                          : item.status === "exceeded"
                           ? <>Passou <strong className="text-exceeded">{formatBRL(withoutSign(item.remaining))}</strong> do limite</>
                           : <>Restam <strong>{formatBRL(item.remaining)}</strong></>}
                         <span className="budgets-muted"> · {item.percentage.replace(".", ",")}%</span>

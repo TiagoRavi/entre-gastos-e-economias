@@ -6,6 +6,9 @@ import type { DecimalString } from "../../../shared/utils/money"
 // Situação decidida pelo backend; a tela só exibe.
 export type BudgetStatus = "ok" | "attention" | "exceeded"
 
+// closed = mês já passou; open = mês atual; future = mês que ainda vem.
+export type MonthStatus = "closed" | "open" | "future"
+
 export type BudgetItem = {
   budget_id: number
   category_id: number
@@ -15,15 +18,20 @@ export type BudgetItem = {
   remaining: DecimalString
   percentage: DecimalString
   status: BudgetStatus
+  // Só em mês fechado: a sobra virou economia (negativa se estourou)
+  savings: DecimalString | null
 }
 
 export type BudgetSummary = {
   month: string // "AAAA-MM"
+  month_status: MonthStatus
   items: BudgetItem[]
   totals: {
     monthly_limit: DecimalString
     spent: DecimalString
     remaining: DecimalString
+    // Só em mês fechado: sobras − estouros
+    savings: DecimalString | null
   }
 }
 

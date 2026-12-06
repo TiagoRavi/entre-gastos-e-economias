@@ -35,6 +35,10 @@
   color: #b91c1c;
 }
 
+.text-saved {
+  color: #166534;
+}
+
 /* Seletor de mês */
 .month-nav {
   display: inline-flex;
@@ -95,6 +99,10 @@
 
 .total-card strong.text-exceeded {
   color: #b91c1c;
+}
+
+.total-card strong.text-saved {
+  color: #166534;
 }
 
 /* Lista + formulário */
