@@ -1,8 +1,9 @@
 """Assistente financeiro: responde perguntas do usuário com a API da OpenAI,
 usando um resumo das finanças dele como contexto.
 
-Privacidade: o que sai do sistema é só a pergunta e o resumo abaixo (sem
-user_id, e-mail ou transações individuais). Erros e respostas da OpenAI não
+Privacidade: o que sai do sistema é só a pergunta e o resumo abaixo (totais,
+valores por categoria e saldo das contas; sem user_id, e-mail ou transações
+individuais). Erros e respostas da OpenAI não
 são devolvidos ao navegador nem gravados no log, só o tipo de falha.
 """
 import json
@@ -13,9 +14,13 @@ import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.clock import hoje_local
 from app.core.config import settings
 from app.services.account_service import list_user_accounts
-from app.services.indicator_service import get_balance_indicator
+from app.services.indicator_service import (
+    get_balance_indicator,
+    get_category_breakdown,
+)
 
 
 log = logging.getLogger(__name__)
@@ -27,8 +32,12 @@ Responda sempre em português do Brasil, de forma clara e curta.
 Use apenas os dados financeiros fornecidos abaixo; se faltar informação para
 responder, diga isso em vez de inventar números. Valores estão em reais (BRL).
 "Receitas" e "despesas" contam só lançamentos confirmados e não incluem
-transferências entre contas. Dê dicas práticas quando fizer sentido, sem
-apresentá-las como recomendação profissional de investimento."""
+transferências entre contas. Os valores por categoria cobrem o mês atual e o
+anterior; as categorias têm os nomes que o próprio usuário criou (ex.: um
+gasto com aluguel pode estar em "Moradia"). Se a categoria perguntada não
+aparecer, diga que não há lançamentos confirmados nela no período.
+Dê dicas práticas quando fizer sentido, sem apresentá-las como recomendação
+profissional de investimento."""
 
 MSG_INDISPONIVEL = "O assistente não conseguiu responder agora. Tente de novo em instantes."
 
@@ -38,10 +47,35 @@ def _money(value) -> str:
     return str(Decimal(str(value or 0)).quantize(Decimal("0.01")))
 
 
+def _mes_anterior(referencia: str) -> str:
+    ano, mes = map(int, referencia.split("-"))
+    ano, mes = (ano - 1, 12) if mes == 1 else (ano, mes - 1)
+    return f"{ano}-{mes:02d}"
+
+
+def _por_categoria(db: Session, user_id: int, referencia: str) -> dict:
+    dados = get_category_breakdown(db, user_id, referencia)
+
+    def itens(grupo):
+        return [
+            {"categoria": item["category_name"], "total": _money(item["total"])}
+            for item in grupo["items"]
+        ]
+
+    return {
+        "referencia": dados["month"],
+        "despesas": itens(dados["expenses"]),
+        "receitas": itens(dados["incomes"]),
+    }
+
+
 def build_financial_context(db: Session, user_id: int) -> dict:
     """Resumo com os mesmos números do dashboard (R1: só confirmadas;
-    R2: sem transferências) e o saldo atual de cada conta ativa."""
-    indicador = get_balance_indicator(db, user_id)
+    R2: sem transferências): totais, valores por categoria do mês atual e do
+    anterior (agregados, sem transações individuais) e o saldo atual de cada
+    conta ativa."""
+    referencia = f"{hoje_local():%Y-%m}"
+    indicador = get_balance_indicator(db, user_id, referencia)
     mes = indicador["monthly"]
     acumulado = indicador["accumulated"]
 
@@ -56,6 +90,10 @@ def build_financial_context(db: Session, user_id: int) -> dict:
             "receitas": _money(mes["income"]),
             "despesas": _money(mes["expense"]),
             "resultado": _money(mes["result"]),
+        },
+        "categorias": {
+            "mes_atual": _por_categoria(db, user_id, referencia),
+            "mes_anterior": _por_categoria(db, user_id, _mes_anterior(referencia)),
         },
         "contas": [
             {

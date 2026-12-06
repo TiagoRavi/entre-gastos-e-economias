@@ -449,3 +449,25 @@ def get_income_by_category_indicator(
             all_transactions
         ),
     }
+
+def get_category_breakdown(
+    db: Session,
+    user_id: int,
+    month: str | None = None,
+):
+    """Despesas e receitas por categoria de UM mês (mesmos números do
+    dashboard: só confirmadas, sem transferências), carregando as
+    transações uma vez só."""
+    monthly_transactions = _load_monthly_transactions(
+        db,
+        user_id,
+        month,
+    )
+
+    _, _, ref_month = _resolve_month(month)
+
+    return {
+        "month": ref_month,
+        "expenses": calculate_expenses_by_category(monthly_transactions),
+        "incomes": _build_income_by_category(monthly_transactions),
+    }

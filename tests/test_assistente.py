@@ -8,9 +8,12 @@ from decimal import Decimal
 import httpx
 import pytest
 
+from datetime import timedelta
+
+from app.core.clock import hoje_local
 from app.core.config import settings
 from app.services import assistant_service
-from tests.helpers import API, make_account, make_tx, transfer
+from tests.helpers import API, make_account, make_category, make_tx, transfer
 
 CHAVE_FALSA = "sk-chave-falsa-de-teste"
 
@@ -84,6 +87,43 @@ def test_contexto_usa_os_numeros_do_dashboard(client, alice, openai):
     assert dados["mes_atual"]["resultado"] == "700.00"
     saldos = {c["nome"]: Decimal(c["saldo_atual"]) for c in dados["contas"]}
     assert saldos == {"Banco": Decimal("600.00"), "Poupança": Decimal("200.00")}
+
+
+def test_contexto_tem_categorias_do_mes_atual_e_anterior(client, alice, bob, openai):
+    hoje = hoje_local()
+    mes_passado = hoje.replace(day=1) - timedelta(days=1)
+    a = make_account(client, alice, "Banco")["id"]
+    b = make_account(client, alice, "Poupança")["id"]
+    moradia = make_category(client, alice, "Moradia")["id"]
+    salario = make_category(client, alice, "Salário", type="income")["id"]
+
+    make_tx(client, alice, a, "-1500.00", status="confirmed", category_id=moradia,
+            description="Aluguel apto 42 - Sr. Fulano")
+    make_tx(client, alice, a, "-1400.00", status="confirmed", category_id=moradia,
+            day=mes_passado)
+    make_tx(client, alice, a, "-999.00", status="pending", category_id=moradia)   # R1: fora
+    make_tx(client, alice, a, "5000.00", type="income", status="confirmed", category_id=salario)
+    assert transfer(client, alice, a, b, "300.00").status_code == 201             # R2: fora
+    outra = make_account(client, bob, "Bob")["id"]
+    make_tx(client, bob, outra, "-77.00", status="confirmed")                     # outro usuário
+
+    _perguntar(client, alice, "Quanto paguei de aluguel este mês?")
+    enviado = openai["enviados"][0]
+    cat = _contexto(enviado)["categorias"]
+
+    assert cat["mes_atual"]["referencia"] == f"{hoje:%Y-%m}"
+    assert cat["mes_atual"]["despesas"] == [{"categoria": "Moradia", "total": "1500.00"}]
+    assert cat["mes_atual"]["receitas"] == [{"categoria": "Salário", "total": "5000.00"}]
+    assert cat["mes_anterior"]["referencia"] == f"{mes_passado:%Y-%m}"
+    assert cat["mes_anterior"]["despesas"] == [{"categoria": "Moradia", "total": "1400.00"}]
+    assert cat["mes_anterior"]["receitas"] == []
+    # Agregado por categoria: descrições de transações não saem do sistema.
+    assert "Fulano" not in json.dumps(enviado, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("ref, anterior", [("2026-12", "2026-11"), ("2027-01", "2026-12")])
+def test_mes_anterior(ref, anterior):
+    assert assistant_service._mes_anterior(ref) == anterior
 
 
 def test_contexto_nao_mistura_usuarios(client, alice, bob, openai):
