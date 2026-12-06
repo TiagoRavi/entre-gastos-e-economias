@@ -1,0 +1,143 @@
+# Entre Gastos e Economias
+
+App de finanças pessoais (multiusuário): contas, transações, transferências,
+categorias, orçamentos mensais, dashboard de indicadores e um assistente
+financeiro via webhook n8n. Código, comentários, commits e mensagens ao
+usuário em **português**.
+
+## Stack
+
+- **Backend:** Python 3.11, FastAPI, SQLAlchemy (sync), Alembic, PostgreSQL 15,
+  JWT (python-jose), passlib/bcrypt. Driver `psycopg` (v3).
+- **Frontend:** `frontend/` — React 19, Vite 7, TypeScript, axios,
+  react-router 7, Recharts.
+- **Infra:** Docker Compose: `api` (porta 8006), `postgres` (5433),
+  `backup` (`pg_dump` de hora em hora em `backups/`).
+
+## Comandos
+
+```bash
+# Subir tudo (o entrypoint roda `alembic upgrade head` e depois o uvicorn)
+docker compose up -d --build
+
+# Testes do backend (banco finance_test, NÃO usa o .env)
+docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test run --rm tests
+
+# Um teste específico
+docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test run --rm tests \
+  sh -c "pip install -q --user -r requirements-dev.txt -c requirements.lock.txt && python -m pytest tests/test_rules.py -q"
+
+# Frontend
+cd frontend && npm run dev     # http://localhost:5173
+cd frontend && npm run lint
+cd frontend && npm run build   # tsc -b && vite build
+```
+
+Não há lint nem formatter configurado no backend.
+
+## Arquitetura do backend
+
+```
+app/api/v1/*_routes.py   rotas finas, prefixo /api/v1 (registradas em app/api/router.py)
+app/services/            regras de negócio e checagem de dono (HTTPException)
+app/repositories/        consultas; hoje cada função faz o próprio commit
+app/models/              SQLAlchemy (BaseModel: id, created_at, updated_at)
+app/schemas/             Pydantic (entrada/saída)
+app/domain/indicators/   cálculos puros do dashboard
+app/core/                config, database, dependencies (get_db, get_current_user),
+                         security (JWT), rate_limit (login), clock (fuso)
+migrations/              Alembic (baseline 8c1249e2fe90 → 3a9f1c7d2b64 transfer_id)
+```
+
+Padrão de rota: `Depends(get_db)` + `Depends(get_current_user)` e passa
+`current_user.id` ao service. **Toda consulta filtra por `user_id`**, e o
+service confere `obj.user_id == user_id` antes de alterar/excluir
+(`tests/test_isolation.py` cobre isso: mantenha em qualquer rota nova).
+
+## Regras de negócio (confirmadas pelo dono do projeto)
+
+- **Dinheiro é `Decimal`/`Numeric(12,2)`**, nunca float.
+- **Sinal:** receita (`income`) é gravada positiva; despesa (`expense`)
+  negativa. Saldo = soma direta dos valores.
+- **R1:** só transações `confirmed` com data **até hoje** contam no saldo e nos
+  indicadores/orçamento. `pending` e lançamentos futuros só entram em previsão.
+- **R2:** transferência = par de transações (expense na origem, income no
+  destino) ligado pelo mesmo `transfer_id` (UUID). Nasce `confirmed`, não conta
+  como receita nem despesa, e é editada (`PUT /transfers/{id}`) e excluída
+  sempre em par. Não identificar transferência por texto da descrição.
+- **"Hoje" é o dia em São Paulo:** use `app.core.clock.hoje_local()`, nunca
+  `date.today()`/`utcnow()` (o container roda em UTC). No frontend use
+  `shared/utils/date.ts` (`todayLocal`, `currentMonthLocal`), nunca
+  `toISOString()`.
+- **Mês** nos indicadores vem como `AAAA-MM` e é validado (`_resolve_month`).
+- Regra decidida e ainda não implementada: conta com transações deve ser
+  **arquivada**, não apagada (teste `xfail(strict)` em `tests/test_rules.py`).
+  Ao implementar, remova a marca xfail.
+
+## Banco e migrações
+
+- Schema muda **só via Alembic**; não usar `Base.metadata.create_all`.
+  `tests/test_migracoes.py` compara modelos x banco: model e migration
+  precisam andar juntos.
+- Alterações de schema: **perguntar antes**. Antes de migrar dados reais, fazer
+  backup (`backups/`) e testar a restauração em banco separado.
+- `migrations_antigas/` é a cadeia anterior ao baseline: não usar.
+
+## Testes
+
+- `tests/conftest.py` **recusa rodar** se `DATABASE_URL` não apontar para um
+  banco terminado em `_test` (os testes fazem TRUNCATE). Não contorne isso.
+- O schema de teste é criado pelas migrations reais (`alembic upgrade head`).
+- Regra decidida e ainda não cumprida → teste com `@pytest.mark.xfail(strict)`
+  (`xfail_strict = true` no `pytest.ini`).
+- Helpers em `tests/helpers.py` (`make_account`, `make_tx`, `transfer`, ...).
+
+## Segurança e privacidade
+
+- Nunca ler, exibir ou commitar `.env`, `backups/`, `*.sql` nem
+  `projeto/lote*.txt` (dumps/contexto com dados reais). O `.dockerignore` já os
+  exclui do build.
+- Config por variáveis de ambiente (`app/core/config.py`): `SECRET_KEY` é
+  validada em produção (`APP_ENV=production`), `CORS_ORIGINS` não aceita `*`,
+  `REGISTRATION_OPEN` liga/desliga cadastro, limites de login configuráveis.
+- O rate limit de login é em memória (vale para 1 processo).
+
+## Fluxo de trabalho
+
+- Branch principal: `main`; desenvolvimento em `develop`. Trabalhe em branch
+  separada a partir de `develop`, com commits pequenos e descritivos em
+  português. Não fazer push nem PR sem pedido.
+- Siga os padrões existentes; não trocar biblioteca nem refatorar o que não foi
+  pedido.
+- Plano de longo prazo (fases de segurança, regras, refatoração e importação de
+  extratos OFX/CSV) em `projeto/tree-futura.txt`.
+
+## Problemas conhecidos (análise de 2026-12-06)
+
+Prioridade aproximada; remova o item quando for corrigido.
+
+1. **Excluir categoria apaga as transações dela** e **excluir conta apaga as
+   transações**, deixando a outra ponta de transferências órfã
+   (`cascade="all, delete-orphan"` em `models/category.py` e
+   `models/account.py`).
+2. `domain/indicators/savings_indicator.py` soma despesas negativas (taxa > 100%)
+   e conta pendentes; `projection_indicator.py` faz média por transação × 30.
+3. Build do frontend quebrado: `features/dashboard/types/dashboard.types.ts` foi
+   sobrescrito com uma cópia do hook `useDashboard` no commit `513e179` (os
+   tipos originais estão em `b3669a7`, desatualizados). Lint com 12 erros.
+4. Testes usam `date.today()` (UTC): entre 21h e 0h de São Paulo 4 testes
+   falham. Devem usar `hoje_local()`.
+5. Assistente (`services/assistant_service.py`): envia `user_id` e dados ao n8n,
+   `print` da resposta, devolve `debug` com erros ao cliente, rota `async` com
+   consultas síncronas, totais incluem pendentes/transferências.
+6. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
+   duplicado concorrente viram 500. `status`, tipo de conta e de categoria não
+   são validados (frontend usa `bank`/`credit_card`; constantes dizem
+   `checking`/`credit`).
+7. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
+8. Indicadores carregam todas as transações do usuário em memória (N+1 na
+   categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
+9. Código morto: `api/v1/endpoints/assistant.py`, `services/report_service.py`,
+   `get_db_session()`, componentes `TransactionListCard`/`TransferModal`/
+   `TransactionModal`/`TransactionItem` e o hook `useTransactions`.
+   A URL da API está fixa em `frontend/src/api/client.ts`.
