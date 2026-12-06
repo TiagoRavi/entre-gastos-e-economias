@@ -3,6 +3,7 @@
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
+from app.models.transaction import Transaction
 
 
 def create_category(
@@ -39,6 +40,16 @@ def delete_category(db: Session, category_id: int):
 
     if not category:
         return None
+
+    # As transações continuam existindo, agora "Sem categoria".
+    # Os orçamentos da categoria são apagados junto (cascade no model).
+    db.query(Transaction).filter(
+        Transaction.user_id == category.user_id,
+        Transaction.category_id == category_id,
+    ).update(
+        {Transaction.category_id: None},
+        synchronize_session=False,
+    )
 
     db.delete(category)
     db.commit()

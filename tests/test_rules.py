@@ -147,14 +147,25 @@ def test_excluir_conta_nao_deixa_transferencia_pela_metade(client, alice):
 
 # ---------- categorias: excluir não pode apagar transações ----------
 
-@pytest.mark.xfail(reason="Excluir categoria apaga as transações dela (cascade delete-orphan)")
-def test_excluir_categoria_preserva_transacoes(client, alice):
-    # Vale para qualquer solução (recusar, arquivar ou mover para "Sem categoria").
-    acc = make_account(client, alice)["id"]
+def test_excluir_categoria_deixa_transacoes_sem_categoria(client, alice):
+    # Regra decidida: a categoria sai, as transações ficam "Sem categoria"
+    # e os orçamentos da categoria são apagados.
+    acc = make_account(client, alice, initial_balance="100.00")["id"]
     cat = make_category(client, alice, "Mercado")["id"]
     make_tx(client, alice, acc, "-30.00", status="confirmed", category_id=cat)
-    client.delete(f"{API}/categories/{cat}", headers=alice.headers)
-    assert len(list_tx(client, alice)) == 1
+    r = client.post(f"{API}/budgets/", headers=alice.headers,
+                    json={"category_id": cat, "monthly_limit": "200.00",
+                          "month": HOJE.month, "year": HOJE.year})
+    assert r.status_code == 201, r.text
+
+    r = client.delete(f"{API}/categories/{cat}", headers=alice.headers)
+    assert r.status_code == 200, r.text
+
+    tx = list_tx(client, alice)
+    assert len(tx) == 1 and tx[0]["category_id"] is None
+    assert _saldo(client, alice, acc) == Decimal("70.00")
+    assert client.get(f"{API}/categories/", headers=alice.headers).json() == []
+    assert client.get(f"{API}/budgets/", headers=alice.headers).json() == []
 
 
 # ---------- orçamento: gasto só de confirmadas ----------
