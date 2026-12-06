@@ -3,8 +3,8 @@ import type { Period } from "../types/dashboard.types"
 
 interface ExpenseItem {
   id?: number
-  amount?: number
-  total?: number
+  amount?: number | string
+  total?: number | string
   category?: string
   category_name?: string
   description?: string

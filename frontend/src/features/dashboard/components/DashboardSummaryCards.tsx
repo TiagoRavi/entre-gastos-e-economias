@@ -10,9 +10,10 @@ export default function DashboardSummaryCards({
   balance,
   currencyFormatter,
 }: DashboardSummaryCardsProps) {
-  const income = balance?.income ?? 0
-  const expense = balance?.expense ?? 0
-  const result = balance?.result ?? 0
+  // A API manda Decimal como string: converter antes de comparar/formatar.
+  const income = Number(balance?.income ?? 0)
+  const expense = Number(balance?.expense ?? 0)
+  const result = Number(balance?.result ?? 0)
 
   return (
     <div style={gridStyle}>
@@ -20,7 +21,7 @@ export default function DashboardSummaryCards({
         title="Receitas"
         value={currencyFormatter.format(income)}
         subtitle="Entradas no período"
-        accent="green"
+        color={GREEN}
         icon="📈"
       />
 
@@ -28,7 +29,7 @@ export default function DashboardSummaryCards({
         title="Despesas"
         value={currencyFormatter.format(expense)}
         subtitle="Saídas no período"
-        accent="red"
+        color={RED}
         icon="📉"
       />
 
@@ -36,12 +37,17 @@ export default function DashboardSummaryCards({
         title="Resultado"
         value={currencyFormatter.format(result)}
         subtitle={result >= 0 ? "Saldo positivo" : "Saldo negativo"}
-        accent={result >= 0 ? "blue" : "red"}
+        color={result >= 0 ? BLUE : RED}
         icon={result >= 0 ? "💰" : "⚠️"}
       />
     </div>
   )
 }
+
+// O Card aceita "color" (cor do valor); antes era passado "accent", ignorado.
+const GREEN = "#16a34a"
+const RED = "#dc2626"
+const BLUE = "#2563eb"
 
 const gridStyle = {
   display: "grid",

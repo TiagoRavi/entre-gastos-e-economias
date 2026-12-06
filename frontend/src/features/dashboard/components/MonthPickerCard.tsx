@@ -32,7 +32,7 @@ export default function MonthPickerCard({
   const [year, setYear] = useState(initialYear)
   const [open, setOpen] = useState(false)
   const [start, setStart] = useState<string | null>(null)
-  const [end, setEnd] = useState<string | null>(null)
+  const [, setEnd] = useState<string | null>(null)
 
   const mode = scope === "monthly" ? "month" : "range"
 
@@ -274,11 +274,6 @@ const yearHeader = {
   alignItems: "center",
   justifyContent: "space-between",
   marginBottom: "12px"
-}
-
-const yearLabel = {
-  fontSize: "16px",
-  color: "#0f172a"
 }
 
 const helperText = {

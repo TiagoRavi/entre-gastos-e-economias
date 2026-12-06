@@ -55,7 +55,7 @@ export default function Dashboard() {
       {scope === "accumulated" && accumulatedBalance && (
         <div style={{ marginBottom: "30px", opacity: 0.8 }}>
           <strong>Saldo acumulado:</strong>{" "}
-          {currencyFormatter.format(accumulatedBalance.balance)}
+          {currencyFormatter.format(Number(accumulatedBalance.balance))}
         </div>
       )}
 

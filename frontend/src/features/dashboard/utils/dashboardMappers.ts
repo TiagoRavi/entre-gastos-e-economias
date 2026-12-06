@@ -1,5 +1,6 @@
 import type {
   Cashflow,
+  CashflowApiItem,
   Category,
   PieData,
   ScopedResponse,
@@ -7,7 +8,7 @@ import type {
 } from "../types/dashboard.types"
 
 export const mapCashflow = (
-  data: ScopedResponse<Cashflow[]> | Cashflow[] | undefined,
+  data: ScopedResponse<CashflowApiItem[]> | CashflowApiItem[] | undefined,
   scope: "monthly" | "accumulated" = "monthly"
 ): Cashflow[] => {
   const items = Array.isArray(data)

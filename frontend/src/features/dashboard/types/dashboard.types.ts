@@ -1,72 +1,71 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { dashboardService } from "../services/dashboardService"
-import { mapCashflow, mapCategoryPieData } from "../utils/dashboardMappers"
-import type {
-  Cashflow,
-  Period,
-  PieData,
-  SummaryData,
-} from "../types/dashboard.types"
+// Tipos do dashboard, espelhando o contrato de /api/v1/indicators/*.
+// A API serializa Decimal como string ("1115.45"): use Number(...) antes de
+// somar ou formatar.
+export type Money = number | string
 
-const getCurrentMonth = () => new Date().toISOString().slice(0, 7)
+export interface Period {
+  month?: string
+  start_month?: string
+  end_month?: string
+}
 
-export const useDashboard = () => {
-  const [period, setPeriodState] = useState<Period>({
-    month: getCurrentMonth()
-  })
+// Resposta padrão dos indicadores: o mês pedido e os dois escopos.
+export interface ScopedResponse<T> {
+  month: string
+  monthly: T
+  accumulated: T
+}
 
-  const [balance, setBalance] = useState<SummaryData | null>(null)
-  const [lineData, setLineData] = useState<Cashflow[]>([])
-  const [pieData, setPieData] = useState<PieData[]>([])
-  const [loading, setLoading] = useState(true)
+// /indicators/balance
+export interface SummaryData {
+  income: Money
+  expense: Money
+  result: Money
+  balance: Money
+}
 
-  const currencyFormatter = useMemo(() => {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL"
-    })
-  }, [])
+// /indicators/monthly-cashflow (item como vem da API)
+export interface CashflowApiItem {
+  month: string
+  income: Money
+  expense: Money
+}
 
-  const setPeriod = useCallback((nextPeriod: Period) => {
-    setPeriodState(nextPeriod)
-  }, [])
+// Item já convertido para o gráfico de linhas
+export interface Cashflow {
+  month: string
+  income: number
+  expense: number
+}
 
-  const loadIndicators = useCallback(async () => {
-    try {
-      setLoading(true)
+// /indicators/expenses-by-category e /indicators/income-by-category
+export interface CategoryTotal {
+  category_name: string
+  total: Money
+  percentage: Money
+}
 
-      const [
-        balanceData,
-        monthlyData,
-        expensesData
-      ] = await Promise.all([
-        dashboardService.getBalance(period),
-        dashboardService.getMonthlyCashflow(period),
-        dashboardService.getExpensesByCategory(period),
-      ])
+export interface PieCategoryData {
+  items: CategoryTotal[]
+  total: Money
+}
 
-      setBalance(balanceData?.monthly ?? null)
-      setLineData(mapCashflow(monthlyData, "monthly"))
-      setPieData(mapCategoryPieData(expensesData, "monthly"))
-    } catch (error) {
-      console.error("Erro ao carregar indicadores", error)
-    } finally {
-      setLoading(false)
-    }
-  }, [period])
+export interface PieData {
+  name: string
+  value: number
+}
 
-  useEffect(() => {
-    loadIndicators()
-  }, [loadIndicators])
+export interface Category {
+  id: number
+  name: string
+}
 
-  return {
-    period,
-    setPeriod,
-    balance,
-    lineData,
-    pieData,
-    loading,
-    currencyFormatter,
-    reload: loadIndicators
-  }
+// /indicators/top-expenses e /indicators/top-incomes
+export interface TopItem {
+  category_name?: string
+  category?: string
+  description?: string
+  total?: Money
+  amount?: Money
+  percentage?: Money
 }
