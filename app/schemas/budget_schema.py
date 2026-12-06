@@ -54,6 +54,9 @@ class BudgetResponse(BaseModel):
 # ok = dentro do limite, attention = perto do limite, exceeded = estourou.
 BudgetStatus = Literal["ok", "attention", "exceeded"]
 
+# closed = mês já passou; open = mês atual; future = mês que ainda vem.
+MonthStatus = Literal["closed", "open", "future"]
+
 
 class BudgetSummaryItem(BaseModel):
 
@@ -65,6 +68,8 @@ class BudgetSummaryItem(BaseModel):
     remaining: Decimal
     percentage: Decimal
     status: BudgetStatus
+    # Só em mês fechado: sobra do orçamento (negativa se estourou).
+    savings: Decimal | None
 
 
 class BudgetTotals(BaseModel):
@@ -72,10 +77,13 @@ class BudgetTotals(BaseModel):
     monthly_limit: Decimal
     spent: Decimal
     remaining: Decimal
+    # Só em mês fechado: sobras − estouros do mês.
+    savings: Decimal | None
 
 
 class BudgetSummary(BaseModel):
 
     month: str  # "AAAA-MM"
+    month_status: MonthStatus
     items: list[BudgetSummaryItem]
     totals: BudgetTotals

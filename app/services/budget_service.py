@@ -12,6 +12,7 @@ from app.repositories.budget_repository import (
     get_budget_spending,
 )
 from app.repositories.category_repository import get_category_by_id
+from app.core.clock import hoje_local
 from app.services.indicator_service import _resolve_month
 
 # A partir de quantos % do limite o orçamento entra em "atenção".
@@ -25,6 +26,16 @@ def budget_status(spent: Decimal, monthly_limit: Decimal, percentage: Decimal) -
     if percentage >= ATTENTION_FROM_PERCENT:
         return "attention"
     return "ok"
+
+
+def month_status(year: int, month: int) -> str:
+    """Mês em relação a hoje (São Paulo): closed, open ou future."""
+    hoje = hoje_local()
+    if (year, month) < (hoje.year, hoje.month):
+        return "closed"
+    if (year, month) == (hoje.year, hoje.month):
+        return "open"
+    return "future"
 
 
 def _to_response(budget, category_name: str) -> dict:
@@ -169,8 +180,15 @@ def get_user_budget_summary(
     user_id: int,
     month: str | None = None,
 ):
-    """Situação de cada orçamento do mês e os totais (sem mês = mês atual)."""
+    """Situação de cada orçamento do mês e os totais (sem mês = mês atual).
+
+    Economia: quando o mês fecha, a sobra de cada orçamento vira economia
+    (negativa se estourou) e a do mês é o saldo líquido (sobras − estouros).
+    Antes disso a sobra ainda pode ser gasta, então `savings` é None.
+    """
     year, m, ref_month = _resolve_month(month)
+    status_do_mes = month_status(year, m)
+    fechado = status_do_mes == "closed"
 
     items = []
     total_limit = Decimal("0.00")
@@ -194,16 +212,19 @@ def get_user_budget_summary(
             "remaining": limit - spent,
             "percentage": percentage,
             "status": budget_status(spent, limit, percentage),
+            "savings": (limit - spent) if fechado else None,
         })
         total_limit += limit
         total_spent += spent
 
     return {
         "month": ref_month,
+        "month_status": status_do_mes,
         "items": items,
         "totals": {
             "monthly_limit": total_limit,
             "spent": total_spent,
             "remaining": total_limit - total_spent,
+            "savings": (total_limit - total_spent) if fechado else None,
         },
     }

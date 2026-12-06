@@ -102,6 +102,7 @@ def test_totais_do_mes(client, alice):
         "monthly_limit": Decimal("300.00"),
         "spent": Decimal("290.00"),
         "remaining": Decimal("10.00"),
+        "savings": Decimal("10.00"),  # março/2026 já fechou
     }
 
 
@@ -140,3 +141,74 @@ def test_resumo_nao_mistura_usuarios(client, alice, bob):
     make_tx(client, bob, acc, "-30.00", status="confirmed", category_id=cat, day=MAR)
     assert _criar(client, bob, cat, "100.00").status_code == 201
     assert _resumo(client, alice)["items"] == []
+
+
+# ---------- economia: sobra do orçamento quando o mês fecha ----------
+
+def _mes(delta):
+    """(ano, mês) relativo ao mês atual em São Paulo."""
+    hoje = hoje_local()
+    total = hoje.year * 12 + hoje.month - 1 + delta
+    return total // 12, total % 12 + 1
+
+
+def _dia(delta):
+    ano, mes = _mes(delta)
+    return date(ano, mes, 1)
+
+
+def test_mes_fechado_sobra_vira_economia_liquida(client, alice):
+    ano, mes = _mes(-1)
+    acc = make_account(client, alice)["id"]
+    aluguel = make_category(client, alice, "Aluguel")["id"]
+    mercado = make_category(client, alice, "Mercado")["id"]
+    make_tx(client, alice, acc, "-900.00", status="confirmed", category_id=aluguel, day=_dia(-1))
+    make_tx(client, alice, acc, "-620.00", status="confirmed", category_id=mercado, day=_dia(-1))
+    assert _criar(client, alice, aluguel, "1000.00", mes=mes, ano=ano).status_code == 201
+    assert _criar(client, alice, mercado, "500.00", mes=mes, ano=ano).status_code == 201
+
+    resumo = _resumo(client, alice, month=f"{ano}-{mes:02d}")
+    assert resumo["month_status"] == "closed"
+    economia = {i["category_name"]: dec(i["savings"]) for i in resumo["items"]}
+    assert economia == {"Aluguel": Decimal("100.00"), "Mercado": Decimal("-120.00")}
+    # saldo líquido: sobras − estouros
+    assert dec(resumo["totals"]["savings"]) == Decimal("-20.00")
+
+
+def test_mes_atual_ainda_nao_tem_economia(client, alice):
+    ano, mes = _mes(0)
+    acc = make_account(client, alice)["id"]
+    cat = make_category(client, alice, "Aluguel")["id"]
+    make_tx(client, alice, acc, "-900.00", status="confirmed", category_id=cat, day=_dia(0))
+    assert _criar(client, alice, cat, "1000.00", mes=mes, ano=ano).status_code == 201
+
+    resumo = _resumo(client, alice, month=None)
+    assert resumo["month_status"] == "open"
+    assert resumo["items"][0]["savings"] is None
+    assert dec(resumo["items"][0]["remaining"]) == Decimal("100.00")
+    assert resumo["totals"]["savings"] is None
+
+
+def test_mes_futuro_nao_tem_economia(client, alice):
+    ano, mes = _mes(1)
+    cat = make_category(client, alice, "Aluguel")["id"]
+    assert _criar(client, alice, cat, "1000.00", mes=mes, ano=ano).status_code == 201
+
+    resumo = _resumo(client, alice, month=f"{ano}-{mes:02d}")
+    assert resumo["month_status"] == "future"
+    assert resumo["items"][0]["savings"] is None
+    assert resumo["totals"]["savings"] is None
+
+
+def test_virada_do_mes_usa_o_dia_em_sao_paulo(monkeypatch):
+    # 01/01 às 01:00 UTC ainda é 31/12 em São Paulo: dezembro segue aberto.
+    from datetime import datetime, timezone
+
+    from app.core import clock
+    from app.services import budget_service
+
+    agora = datetime(2027, 1, 1, 1, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(budget_service, "hoje_local", lambda: clock.hoje_local(agora))
+    assert budget_service.month_status(2026, 12) == "open"
+    assert budget_service.month_status(2026, 11) == "closed"
+    assert budget_service.month_status(2027, 1) == "future"
