@@ -13,6 +13,7 @@ import "../shared/styles/forms.css"
 import "../shared/styles/table.css"
 import "../shared/styles/cards.css"
 import "../shared/styles/layout.css"
+import "../shared/styles/navigation.css"
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

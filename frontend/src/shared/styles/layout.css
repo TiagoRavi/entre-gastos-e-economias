@@ -56,10 +56,6 @@
   display: none;
 }
 
-.topbar-profile {
-  min-width: 220px;
-}
-
 /* Painel do assistente nunca mais largo que a tela */
 .assistant-panel {
   max-width: calc(100vw - 32px);
@@ -93,7 +89,7 @@
     justify-content: center;
     width: 42px;
     height: 42px;
-    margin-right: auto;
+    flex-shrink: 0;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     background: rgba(255, 255, 255, 0.06);
@@ -112,16 +108,6 @@
 }
 
 @media (max-width: 639px) {
-  /* Topbar só com o avatar */
-  .topbar-profile {
-    min-width: 0;
-  }
-
-  .topbar-user-info,
-  .topbar-chevron {
-    display: none !important;
-  }
-
   .assistant-panel {
     right: 16px !important;
   }
