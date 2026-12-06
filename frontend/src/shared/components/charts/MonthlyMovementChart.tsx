@@ -9,20 +9,19 @@ import {
   XAxis,
   YAxis
 } from "recharts"
-import { dashboardService } from "../../dashboard/services/dashboardService"
-import { mapCashflow } from "../../dashboard/utils/dashboardMappers"
-import type { Cashflow } from "../../dashboard/types/dashboard.types"
-import { currentMonthLocal } from "../../../shared/utils/date"
+import { dashboardService } from "../../../features/dashboard/services/dashboardService"
+import type { CashflowItem } from "../../../features/dashboard/types/dashboard.types"
+import { currentMonthLocal } from "../../utils/date"
+import { formatBRL } from "../../utils/money"
 
 // Cores validadas para daltonismo (ΔE 9,6 deutan/protan) e contraste ≥ 3:1
 // sobre branco. Verde = entra, laranja = sai.
-const INCOME_COLOR = "#166534"
-const EXPENSE_COLOR = "#ea580c"
+export const INCOME_COLOR = "#166534"
+export const EXPENSE_COLOR = "#ea580c"
 const MONTHS = 12
 
 const MONTH_LABELS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
 const brlCompact = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
@@ -36,28 +35,47 @@ const monthLabel = (key: string) => {
   return `${MONTH_LABELS[Number(month) - 1]}/${year.slice(2)}`
 }
 
-// Os últimos N meses até o atual, com zero onde não houve movimento.
-function lastMonths(items: Cashflow[], count: number): Cashflow[] {
+type Row = {
+  month: string
+  // Texto da API: é o que aparece (tooltip, tabela)
+  incomeText: string
+  expenseText: string
+  // Número só para o Recharts desenhar a altura da barra; nunca é exibido
+  // nem usado em conta de dinheiro.
+  income: number
+  expense: number
+}
+
+// Os N meses até `endMonth`, com zero onde não houve movimento.
+function lastMonths(items: CashflowItem[], endMonth: string, count: number): Row[] {
   const byMonth = new Map(items.map((item) => [item.month, item]))
-  const [year, month] = currentMonthLocal().split("-").map(Number)
+  const [year, month] = endMonth.split("-").map(Number)
 
   return Array.from({ length: count }, (_, i) => {
     const date = new Date(year, month - 1 - (count - 1 - i), 1)
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
-    return byMonth.get(key) ?? { month: key, income: 0, expense: 0 }
+    const item = byMonth.get(key)
+    const incomeText = item?.income ?? "0.00"
+    const expenseText = item?.expense ?? "0.00"
+    return { month: key, incomeText, expenseText, income: Number(incomeText), expense: Number(expenseText) }
   })
 }
 
-export default function MonthlyMovementChart() {
-  const [items, setItems] = useState<Cashflow[]>([])
+interface Props {
+  // Último mês mostrado (padrão: mês atual)
+  endMonth?: string
+}
+
+export default function MonthlyMovementChart({ endMonth }: Props) {
+  const [items, setItems] = useState<CashflowItem[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    // Período vazio = a API devolve todos os meses em "accumulated".
+    // "accumulated" traz todos os meses.
     dashboardService
-      .getMonthlyCashflow({})
-      .then((data) => setItems(mapCashflow(data, "accumulated")))
+      .getMonthlyCashflow()
+      .then((data) => setItems(data.accumulated ?? []))
       .catch((error) => {
         console.error("Erro ao carregar movimentação mensal", error)
         setFailed(true)
@@ -65,19 +83,20 @@ export default function MonthlyMovementChart() {
       .finally(() => setLoading(false))
   }, [])
 
-  const data = useMemo(() => lastMonths(items, MONTHS), [items])
+  const last = endMonth ?? currentMonthLocal()
+  const data = useMemo(() => lastMonths(items, last, MONTHS), [items, last])
   const empty = data.every((d) => d.income === 0 && d.expense === 0)
 
   return (
     <div className="card">
       <h3 style={{ margin: 0 }}>Movimentação</h3>
       <p style={subtitle}>
-        Entradas e saídas confirmadas por mês, sem transferências (últimos {MONTHS} meses)
+        Entradas e saídas confirmadas por mês, sem transferências (12 meses até {monthLabel(last)})
       </p>
 
       {loading && <p style={message}>Carregando…</p>}
       {!loading && failed && <p style={message}>Não foi possível carregar a movimentação.</p>}
-      {!loading && !failed && empty && <p style={message}>Ainda não há movimentação confirmada.</p>}
+      {!loading && !failed && empty && <p style={message}>Nenhuma movimentação confirmada nesse período.</p>}
 
       {!loading && !failed && !empty && (
         <>
@@ -102,7 +121,11 @@ export default function MonthlyMovementChart() {
                 />
                 <Tooltip
                   cursor={{ fill: "rgba(100,116,139,0.08)" }}
-                  formatter={(value) => brl.format(Number(value))}
+                  // Mostra o texto da API, não o número do desenho
+                  formatter={(_value, _name, item) => {
+                    const row = item.payload as Row
+                    return formatBRL(item.dataKey === "income" ? row.incomeText : row.expenseText)
+                  }}
                   labelFormatter={(label) => monthLabel(String(label))}
                 />
                 <Legend
@@ -117,7 +140,7 @@ export default function MonthlyMovementChart() {
           </div>
 
           {/* Mesmos dados em tabela, para leitores de tela */}
-          <table style={srOnly}>
+          <table className="sr-only">
             <caption>Movimentação mensal</caption>
             <thead>
               <tr><th>Mês</th><th>Entradas</th><th>Saídas</th></tr>
@@ -126,8 +149,8 @@ export default function MonthlyMovementChart() {
               {data.map((d) => (
                 <tr key={d.month}>
                   <td>{monthLabel(d.month)}</td>
-                  <td>{brl.format(d.income)}</td>
-                  <td>{brl.format(d.expense)}</td>
+                  <td>{formatBRL(d.incomeText)}</td>
+                  <td>{formatBRL(d.expenseText)}</td>
                 </tr>
               ))}
             </tbody>
@@ -147,16 +170,4 @@ const subtitle = {
 const message = {
   fontSize: "14px",
   color: "#64748b"
-}
-
-const srOnly = {
-  position: "absolute" as const,
-  width: "1px",
-  height: "1px",
-  padding: 0,
-  margin: "-1px",
-  overflow: "hidden",
-  clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap" as const,
-  border: 0
 }

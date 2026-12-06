@@ -4,25 +4,8 @@ import { apiErrorMessage } from "../../../shared/utils/apiError"
 import type { BudgetItem, BudgetStatus, MonthStatus } from "../hooks/useBudgets"
 import { useCategories } from "../../categories/hooks/useCategories"
 import { formatBRL, isNegative, withoutSign } from "../../../shared/utils/money"
+import { monthName, shiftMonth } from "../../../shared/utils/months"
 import "../budgets.css"
-
-const MONTH_NAMES = [
-  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"
-]
-
-// "2026-12" → "dezembro de 2026"
-const monthName = (key: string) => {
-  const [year, m] = key.split("-")
-  return `${MONTH_NAMES[Number(m) - 1]} de ${year}`
-}
-
-// Navegação do seletor: mês anterior/seguinte (só calendário).
-const shiftMonth = (key: string, delta: number) => {
-  const [year, m] = key.split("-").map(Number)
-  const d = new Date(year, m - 1 + delta, 1)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-}
 
 // Como exibir cada situação que vem do backend: ícone + texto + cor,
 // para não depender só da cor.

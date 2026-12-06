@@ -1,10 +1,15 @@
-import { useAccounts } from "../../accounts/hooks/useAccounts"
-import { formatBRL } from "../../../shared/utils/money"
+import { formatBRL, isNegative } from "../../../shared/utils/money"
+import type { DecimalString } from "../../../shared/utils/money"
+import type { Account } from "../../accounts/types"
 
-export default function AccountsDashboardCard() {
+interface Props {
+  accounts: Account[]
+  totalBalance: DecimalString | null
+  loading: boolean
+}
 
-  // Saldos e total vêm prontos da API (sem somar em float aqui).
-  const { accounts, totalBalance, loading } = useAccounts()
+// Saldos e total vêm prontos da API (sem somar em float aqui).
+export default function AccountsDashboardCard({ accounts, totalBalance, loading }: Props) {
 
   if (loading) {
     return (
@@ -41,7 +46,7 @@ export default function AccountsDashboardCard() {
               {account.name}
             </span>
 
-            <strong style={balance}>
+            <strong style={balance} className={isNegative(account.balance) ? "text-negative" : undefined}>
               {formatBRL(account.balance)}
             </strong>
 

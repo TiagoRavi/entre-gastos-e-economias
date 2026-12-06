@@ -1,77 +1,62 @@
-import LineChartCard from "../components/LineChartCard"
-import PieChartCard from "../components/PieChartCard"
 import AccountsDashboardCard from "../components/AccountsDashboardCard"
-import DashboardSummaryCards from "../components/DashboardSummaryCards"
-import MonthPickerCard from "../components/MonthPickerCard"
-import TopExpensesCard from "../components/TopExpensesCard"
-import TopIncomesCard from "../components/TopIncomesCard"
+import BudgetSnapshotCard from "../components/BudgetSnapshotCard"
+import CategoryBreakdownCard from "../components/CategoryBreakdownCard"
+import PeriodSelector from "../components/PeriodSelector"
+import { monthName } from "../../../shared/utils/months"
+import SummaryTiles from "../components/SummaryTiles"
 import { useDashboard } from "../hooks/useDashboard"
-import IncomeByCategoryChartCard from "../components/IncomeCategoryChartCard"
+import { useAccounts } from "../../accounts/hooks/useAccounts"
+import MonthlyMovementChart, {
+  EXPENSE_COLOR,
+  INCOME_COLOR
+} from "../../../shared/components/charts/MonthlyMovementChart"
+import "../dashboard.css"
 
 export default function Dashboard() {
-  const {
-    period,
-    setPeriod,
-    scope,
-    setScope,
-    balance,
-    accumulatedBalance,
-    lineData,
-    pieData,
-    incomePieData,
-    loading,
-    currencyFormatter,
-  } = useDashboard()
+  const { month, setMonth, scope, setScope, loading, error, balance, expenses, incomes } = useDashboard()
+  const { accounts, totalBalance, loading: loadingAccounts } = useAccounts()
 
-  if (loading) {
-    return <div style={{ padding: "40px" }}>Carregando dashboard...</div>
-  }
+  const allTime = scope === "accumulated"
+  const periodLabel = allTime ? "Desde o início" : month ? `Em ${monthName(month)}` : ""
 
   return (
-    <div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "30px",
-        }}
-      >
-        <h1>Dashboard</h1>
-
-        <MonthPickerCard
-          value={period}
-          scope={scope}
-          onScopeChange={setScope}
-          onChange={setPeriod}
-        />
-      </div>
-
-      <DashboardSummaryCards
-        balance={balance}
-        currencyFormatter={currencyFormatter}
-      />
-
-      {scope === "accumulated" && accumulatedBalance && (
-        <div style={{ marginBottom: "30px", opacity: 0.8 }}>
-          <strong>Saldo acumulado:</strong>{" "}
-          {currencyFormatter.format(Number(accumulatedBalance.balance))}
+    <div className="dashboard-page">
+      <header className="dash-header">
+        <div>
+          <h1 style={{ margin: 0 }}>Dashboard</h1>
+          <p className="dash-hint" style={{ fontSize: 14 }}>
+            Só transações confirmadas; transferências entre contas não contam.
+          </p>
         </div>
-      )}
+        <PeriodSelector month={month} scope={scope} onMonthChange={setMonth} onScopeChange={setScope} />
+      </header>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
-          gap: "20px",
-        }}
-      >
-        <AccountsDashboardCard />
-        <LineChartCard data={lineData} />
-        <PieChartCard data={pieData} />
-        <TopExpensesCard period={period} scope={scope} />
-        <TopIncomesCard period={period} scope={scope} />
-        <IncomeByCategoryChartCard data={incomePieData} />
+      {error && <p className="dash-alert" role="alert">Não foi possível carregar os indicadores.</p>}
+      {loading && <p className="dash-hint">Carregando…</p>}
+
+      <SummaryTiles balance={balance} accountsTotal={totalBalance} periodLabel={periodLabel} />
+
+      {/* No modo "Desde o início" o gráfico termina no mês atual */}
+      <MonthlyMovementChart endMonth={allTime ? undefined : month ?? undefined} />
+
+      <div className="dash-grid">
+        <CategoryBreakdownCard
+          title="Para onde foi o dinheiro"
+          subtitle={`Despesas por categoria · ${periodLabel}`}
+          data={expenses}
+          color={EXPENSE_COLOR}
+          emptyText="Nenhuma despesa confirmada nesse período."
+        />
+        <CategoryBreakdownCard
+          title="De onde veio"
+          subtitle={`Receitas por categoria · ${periodLabel}`}
+          data={incomes}
+          color={INCOME_COLOR}
+          emptyText="Nenhuma receita confirmada nesse período."
+        />
+        {/* Orçamento é sempre de um mês: em "Desde o início", o mês atual */}
+        <BudgetSnapshotCard month={allTime ? null : month} />
+        <AccountsDashboardCard accounts={accounts} totalBalance={totalBalance} loading={loadingAccounts} />
       </div>
     </div>
   )
