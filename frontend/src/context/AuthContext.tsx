@@ -1,22 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { api } from "../api/client"
-
-interface User {
-  id: number
-  email: string
-  name?: string
-}
-
-interface AuthContextType {
-  token: string | null
-  user: User | null
-  loading: boolean
-  isAuthenticated: boolean
-  login: (email: string, password: string) => Promise<void>
-  logout: () => void
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
+import { AuthContext, type User } from "./useAuth"
 
 interface AuthProviderProps {
   children: ReactNode
@@ -90,14 +74,4 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export const useAuth = () => {
-  const context = useContext(AuthContext)
-
-  if (!context) {
-    throw new Error("useAuth must be used within AuthProvider")
-  }
-
-  return context
 }

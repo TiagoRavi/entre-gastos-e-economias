@@ -27,6 +27,30 @@ type Transaction = {
   category?: Category
 }
 
+type TransactionFilters = {
+  page: number
+  limit: number
+  status: string
+  type: string
+  categoryId: string
+}
+
+const fetchTransactions = async (f: TransactionFilters) => {
+  const res = await api.get("/transactions/", {
+    params: {
+      page: f.page,
+      limit: f.limit,
+      status: f.status || undefined,
+      transaction_type: f.type || undefined,
+      category_id: f.categoryId ? Number(f.categoryId) : undefined
+    }
+  })
+  return {
+    items: (res.data.items || []) as Transaction[],
+    pages: (res.data.pages || 1) as number
+  }
+}
+
 // ESTADO:
 export default function Transactions() {
 
@@ -63,12 +87,59 @@ export default function Transactions() {
   const [transferDate, setTransferDate] = useState(today)
   const [transferDescription, setTransferDescription] = useState("")
 
+  const toggleMenu = (id: number) => {
+    setOpenMenuId(prev => prev === id ? null : id)
+  }
+
+  const applyTransactions = (data: { items: Transaction[], pages: number }) => {
+    setTransactions(data.items)
+    setTotalPages(data.pages)
+  }
+
+  // Recarrega após criar/editar/excluir, com os filtros atuais.
+  const loadTransactions = async () => {
+
+    try {
+
+      applyTransactions(await fetchTransactions({
+        page,
+        limit,
+        status: filterStatus,
+        type: filterType,
+        categoryId: filterCategoryId
+      }))
+
+    } catch (error) {
+      console.error("Erro ao carregar transações", error)
+    }
+
+  }
+
+  // Contas e categorias: só na montagem. O estado é aplicado no callback
+  // da promise, não de forma síncrona no efeito (regra do React Compiler).
   useEffect(() => {
-    loadData()
+    Promise.all([
+      api.get("/accounts/"),
+      api.get("/categories/")
+    ])
+      .then(([accountsRes, categoriesRes]) => {
+        setAccounts(accountsRes.data)
+        setCategories(categoriesRes.data)
+      })
+      .catch((error) => console.error("Erro ao carregar dados", error))
   }, [])
 
+  // Transações: na montagem e sempre que a página ou um filtro muda.
   useEffect(() => {
-    loadTransactions()
+    fetchTransactions({
+      page,
+      limit,
+      status: filterStatus,
+      type: filterType,
+      categoryId: filterCategoryId
+    })
+      .then(applyTransactions)
+      .catch((error) => console.error("Erro ao carregar transações", error))
   }, [
     page,
     limit,
@@ -76,53 +147,6 @@ export default function Transactions() {
     filterType,
     filterCategoryId
   ])
-
-  const toggleMenu = (id: number) => {
-    setOpenMenuId(prev => prev === id ? null : id)
-  }
-
-  const loadData = async () => {
-
-    try {
-
-      const [accountsRes, categoriesRes] = await Promise.all([
-        api.get("/accounts/"),
-        api.get("/categories/")
-      ])
-
-      setAccounts(accountsRes.data)
-      setCategories(categoriesRes.data)
-
-      await loadTransactions()
-
-    } catch (error) {
-      console.error("Erro ao carregar dados", error)
-    }
-
-  }
-
-  const loadTransactions = async () => {
-
-    try {
-
-      const res = await api.get("/transactions/", {
-        params: {
-          page,
-          limit,
-          status: filterStatus || undefined,
-          transaction_type: filterType || undefined,
-          category_id: filterCategoryId ? Number(filterCategoryId): undefined
-        }
-      })
-
-      setTransactions(res.data.items || [])
-      setTotalPages(res.data.pages || 1)
-
-    } catch (error) {
-      console.error("Erro ao carregar transações", error)
-    }
-
-  }
 
   const resetForm = () => {
     setAccountId("")

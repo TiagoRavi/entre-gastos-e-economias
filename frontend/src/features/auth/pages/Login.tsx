@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { useAuth } from "../../../context/AuthContext"
+import { useAuth } from "../../../context/useAuth"
 import "../styles/auth.css"
 
 export default function Login() {
@@ -21,7 +21,7 @@ export default function Login() {
 
       navigate("/dashboard")
 
-    } catch (error) {
+    } catch {
       alert("Login inválido")
     } finally {
       setLoading(false)

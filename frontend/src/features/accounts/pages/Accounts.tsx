@@ -11,21 +11,20 @@ export interface Account {
   balance: number | string
 }
 
+const fetchAccounts = async (): Promise<Account[]> => {
+  const response = await api.get("/accounts/")
+  return response.data
+}
+
 export default function Accounts() {
 
   const [accounts, setAccounts] = useState<Account[]>([])
-
-  useEffect(() => {
-    loadAccounts()
-  }, [])
 
   const loadAccounts = async () => {
 
     try {
 
-      const response = await api.get("/accounts/")
-
-      setAccounts(response.data)
+      setAccounts(await fetchAccounts())
 
     } catch (error) {
 
@@ -34,6 +33,14 @@ export default function Accounts() {
     }
 
   }
+
+  // Carga inicial: o estado é aplicado no callback da promise, não
+  // de forma síncrona dentro do efeito (regra do React Compiler).
+  useEffect(() => {
+    fetchAccounts()
+      .then(setAccounts)
+      .catch((error) => console.error("Erro ao carregar contas", error))
+  }, [])
 
   const createAccount = async (data: {
     name: string

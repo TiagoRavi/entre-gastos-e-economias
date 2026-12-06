@@ -7,20 +7,28 @@ interface Category {
   type: "income" | "expense"
 }
 
+const fetchCategories = async (): Promise<Category[]> => {
+  const response = await api.get("/categories/")
+  return response.data
+}
+
 export default function Categories() {
 
   const [categories, setCategories] = useState<Category[]>([])
   const [name, setName] = useState("")
   const [type, setType] = useState<"income" | "expense">("income")
 
-  useEffect(() => {
-    loadCategories()
-  }, [])
-
   const loadCategories = async () => {
-    const response = await api.get("/categories/")
-    setCategories(response.data)
+    setCategories(await fetchCategories())
   }
+
+  // Carga inicial: o estado é aplicado no callback da promise, não
+  // de forma síncrona dentro do efeito (regra do React Compiler).
+  useEffect(() => {
+    fetchCategories()
+      .then(setCategories)
+      .catch((error) => console.error("Erro ao carregar categorias", error))
+  }, [])
 
   const createCategory = async () => {
 

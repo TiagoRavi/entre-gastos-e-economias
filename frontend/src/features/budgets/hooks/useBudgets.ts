@@ -18,6 +18,16 @@ type BudgetSummary = {
   percentage: number
 }
 
+const fetchBudgets = async (): Promise<Budget[]> => {
+  const res = await api.get("/budgets/")
+  return res.data
+}
+
+const fetchSummary = async (): Promise<BudgetSummary[]> => {
+  const res = await api.get("/budgets/summary")
+  return res.data
+}
+
 export function useBudgets() {
 
   const [budgets, setBudgets] = useState<Budget[]>([])
@@ -25,15 +35,13 @@ export function useBudgets() {
 
   const loadBudgets = async () => {
 
-    const res = await api.get("/budgets/")
-    setBudgets(res.data)
+    setBudgets(await fetchBudgets())
 
   }
 
   const loadSummary = async () => {
 
-    const res = await api.get("/budgets/summary")
-    setSummary(res.data)
+    setSummary(await fetchSummary())
 
   }
 
@@ -63,10 +71,16 @@ export function useBudgets() {
     await loadSummary()
   }
 
+  // Carga inicial: o estado é aplicado no callback da promise, não
+  // de forma síncrona dentro do efeito (regra do React Compiler).
   useEffect(() => {
 
-    loadBudgets()
-    loadSummary()
+    fetchBudgets()
+      .then(setBudgets)
+      .catch((error) => console.error("Erro ao carregar orçamentos", error))
+    fetchSummary()
+      .then(setSummary)
+      .catch((error) => console.error("Erro ao carregar resumo", error))
 
   }, [])
 
