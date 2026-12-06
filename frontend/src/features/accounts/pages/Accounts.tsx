@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { api } from "../../../api/client"
 import AccountForm from "../components/AccountForm"
 import AccountList from "../components/AccountList"
+import MonthlyMovementChart from "../components/MonthlyMovementChart"
 
 export interface Account {
   id: number
@@ -102,9 +103,7 @@ export default function Accounts() {
           totalBalance={totalBalance}
         />
 
-        <div className="card">
-          <h3>Movimentação</h3>
-        </div>
+        <MonthlyMovementChart />
 
       </div>
 
