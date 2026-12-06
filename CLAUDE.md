@@ -121,11 +121,12 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   service (não há índice único no banco).
 - **Nunca** usar `cascade="all, delete-orphan"` de conta/categoria para
   transações: exclusão nunca pode apagar histórico financeiro.
-- A API serializa `Decimal` como **string** (`"1115.45"`). No frontend, formate
-  a string direto com `formatBRL` (`shared/utils/money.ts`), sem `Number()`,
-  e envie valores digitados como string. Telas antigas ainda usam `Number(...)`
-  (tipo `Money` em `features/dashboard/types/dashboard.types.ts`) e devem migrar
-  quando forem mexidas.
+- A API serializa `Decimal` como **string** (`"1115.45"`); rotas sem
+  `response_model` (ex.: `/indicators/*`) convertem com `_decimais_como_texto`,
+  senão o FastAPI mandaria número JSON (float). No frontend, formate a string
+  direto com `formatBRL` (`shared/utils/money.ts`), sem `Number()`; valores
+  digitados viram texto com `parseBRLInput`. Única exceção: gráficos Recharts
+  usam número só para desenhar a barra; o que aparece vem da string.
 
 ## Banco e migrações
 
