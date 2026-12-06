@@ -1,6 +1,7 @@
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
+
+from app.core.clock import hoje_local
 
 PASSWORD = "Senha-Teste-123"
 API = "/api/v1"
@@ -67,7 +68,7 @@ def make_tx(
             "type": type,
             "amount": str(amount),
             "description": description,
-            "date": (day or date.today()).isoformat(),
+            "date": (day or hoje_local()).isoformat(),
             "status": status,
         },
     )
@@ -97,7 +98,7 @@ def transfer(client, user, from_id, to_id, amount="100.00", day=None, descriptio
             "from_account_id": from_id,
             "to_account_id": to_id,
             "amount": str(amount),
-            "date": (day or date.today()).isoformat(),
+            "date": (day or hoje_local()).isoformat(),
             "description": description,
         },
     )

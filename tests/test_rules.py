@@ -4,16 +4,17 @@ Testes sem marca = comportamento que já deve funcionar.
 Testes com xfail(strict) = regra decidida que o sistema AINDA NÃO cumpre:
 quando a correção for feita o teste passa e a suíte avisa para tirar a marca.
 """
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 
+from app.core.clock import hoje_local
 from tests.helpers import (
     API, dec, list_accounts, list_tx, make_account, make_category, make_tx, transfer,
 )
 
-HOJE = date.today()
+HOJE = hoje_local()  # dia em São Paulo, igual ao app (o container roda em UTC)
 
 
 def _saldo(client, user, account_id):
