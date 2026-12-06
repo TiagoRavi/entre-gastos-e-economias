@@ -1,95 +1,90 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { api } from "../../../api/client"
+import { useAuth } from "../../../context/useAuth"
+import { apiErrorMessage } from "../../../shared/utils/apiError"
+import AuthCard from "../components/AuthCard"
+import PasswordField from "../components/PasswordField"
 import "../styles/auth.css"
 
 export default function Register() {
+  const { login } = useAuth()
   const navigate = useNavigate()
 
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setError(null)
+    setLoading(true)
 
     try {
-      setLoading(true)
-
-      await api.post("/auth/register", {
-        name,
-        email,
-        password,
-      })
-
-      alert("Usuário criado com sucesso!")
-
-      navigate("/login")
-
-    } catch (error) {
-      console.error(error)
-      alert("Erro ao criar usuário")
-    } finally {
+      await api.post("/auth/register", { name, email, password })
+    } catch (err) {
+      // Regras de senha, e-mail repetido, cadastro fechado: a API explica.
+      setError(apiErrorMessage(err, "Não foi possível criar a conta. Tente de novo."))
       setLoading(false)
+      return
+    }
+
+    // Conta criada: entra direto
+    try {
+      await login(email, password)
+      navigate("/dashboard")
+    } catch {
+      navigate("/login", { state: { email, notice: "Conta criada. Entre com seu e-mail e senha." } })
     }
   }
 
   return (
-    <div className="auth-container">
+    <AuthCard
+      title="Criar conta"
+      subtitle="Comece a organizar seus gastos e economias."
+      footer={<>Já tem conta? <Link to="/login">Entrar</Link></>}
+    >
+      <form className="auth-form" onSubmit={handleSubmit}>
+        {error && <p className="auth-message is-error" role="alert">{error}</p>}
 
-      <div className="auth-card">
+        <div className="auth-field">
+          <label htmlFor="register-name">Nome</label>
+          <input
+            id="register-name"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoComplete="name"
+            maxLength={100}
+            required
+          />
+        </div>
 
-        <h1>Crie sua conta</h1>
-        <p>Preencha os dados para continuar</p>
+        <div className="auth-field">
+          <label htmlFor="register-email">E-mail</label>
+          <input
+            id="register-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+        </div>
 
-        <form onSubmit={handleSubmit}>
+        <PasswordField
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+          hint="Mínimo de 10 caracteres."
+        />
 
-          <div className="input-group">
-            <span className="icon">👤</span>
-            <input
-              type="text"
-              placeholder="Nome"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="input-group">
-            <span className="icon">📧</span>
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="input-group">
-            <span className="icon">🔒</span>
-            <input
-              type="password"
-              placeholder="Senha"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          <button className="auth-button" type="submit" disabled={loading}>
-            {loading ? "Criando..." : "Criar conta"}
-          </button>
-
-        </form>
-
-        <p className="auth-footer">
-          Já tem conta? <span onClick={() => navigate("/login")}>Entrar</span>
-        </p>
-
-      </div>
-
-    </div>
+        <button className="auth-button" type="submit" disabled={loading}>
+          {loading ? "Criando conta…" : "Criar conta"}
+        </button>
+      </form>
+    </AuthCard>
   )
 }

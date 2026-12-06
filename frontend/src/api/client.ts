@@ -36,8 +36,10 @@ api.interceptors.response.use(
   (response) => response,
 
   (error) => {
-    // 🔐 Token inválido/expirado
-    if (error.response?.status === 401) {
+    // 🔐 Token inválido/expirado. No próprio login, 401 é senha errada:
+    // a tela mostra a mensagem, sem recarregar a página.
+    const isLoginAttempt = String(error.config?.url ?? "").endsWith("/auth/login")
+    if (error.response?.status === 401 && !isLoginAttempt) {
       localStorage.removeItem("token")
       localStorage.removeItem("access_token")
       localStorage.removeItem("accessToken")

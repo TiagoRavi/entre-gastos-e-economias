@@ -11,6 +11,14 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
 }
 
+/* Botões e campos herdam a fonte da página (o navegador não faz isso) */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 #root {
   width: 100%;
   min-height: 100vh;
