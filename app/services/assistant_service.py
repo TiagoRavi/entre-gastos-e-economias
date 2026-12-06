@@ -1,163 +1,143 @@
+"""Assistente financeiro: repassa a pergunta ao webhook do n8n com um resumo
+das finanças do usuário.
+
+Privacidade: o que sai do sistema é só a pergunta e o resumo abaixo (sem
+user_id, e-mail ou transações individuais). Respostas e erros do n8n não são
+devolvidos ao navegador nem gravados no log, só o tipo de falha.
+"""
+import logging
 import os
 from decimal import Decimal
 
 import httpx
-from sqlalchemy import func
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.account import Account
-from app.models.transaction import Transaction
+from app.services.account_service import list_user_accounts
+from app.services.indicator_service import get_balance_indicator
 
 
 N8N_WEBHOOK = os.getenv("N8N_FINANCE_ASSISTANT_WEBHOOK")
+N8N_TIMEOUT_S = 20.0
+
+log = logging.getLogger(__name__)
+
+
+def _money(value) -> str:
+    # Decimal não é serializável em JSON: vai como texto, sem perder centavos.
+    return str(Decimal(str(value or 0)).quantize(Decimal("0.01")))
+
+
+def build_financial_context(db: Session, user_id: int) -> dict:
+    """Resumo com os mesmos números do dashboard (R1: só confirmadas;
+    R2: sem transferências) e o saldo atual de cada conta ativa."""
+    indicador = get_balance_indicator(db, user_id)
+    mes = indicador["monthly"]
+    acumulado = indicador["accumulated"]
+
+    return {
+        "summary": {
+            "income_total": _money(acumulado["income"]),
+            "expense_total": _money(acumulado["expense"]),
+            "balance": _money(acumulado["result"]),
+        },
+        "month": {
+            "reference": indicador["month"],
+            "income_total": _money(mes["income"]),
+            "expense_total": _money(mes["expense"]),
+            "result": _money(mes["result"]),
+        },
+        "categories": [],
+        "accounts": [
+            {
+                "name": account.name,
+                "type": account.type,
+                "balance": _money(account.balance),
+            }
+            for account in list_user_accounts(db, user_id)
+        ],
+    }
+
+
+def _post_to_n8n(url: str, payload: dict) -> httpx.Response:
+    response = httpx.post(url, json=payload, timeout=N8N_TIMEOUT_S)
+    response.raise_for_status()
+    return response
+
+
+def _extract_reply(response: httpx.Response) -> str | None:
+    text = response.text.strip()
+    if not text:
+        return None
+
+    try:
+        data = response.json()
+    except ValueError:
+        return text  # n8n respondeu texto puro
+
+    if not isinstance(data, dict):
+        return str(data)
+
+    reply = (
+        data.get("reply")
+        or data.get("message")
+        or data.get("text")
+        or data.get("response")
+    )
+
+    if not reply:
+        try:
+            reply = data["output"][0]["content"][0]["text"]
+        except (KeyError, IndexError, TypeError):
+            reply = None
+
+    if isinstance(reply, (dict, list)):
+        reply = str(reply)
+
+    return reply or text
 
 
 class AssistantService:
 
     @staticmethod
-    async def handle_finance_question(
+    def handle_finance_question(
         db: Session,
         user_id: int,
-        payload: dict,
-    ):
-        try:
-            message = payload.get("message")
-            period = payload.get("period")
-
-            if not message:
-                return {"reply": "Pergunta não enviada."}
-
-            income_total = (
-                db.query(
-                    func.coalesce(
-                        func.sum(Transaction.amount),
-                        Decimal("0.00"),
-                    )
-                )
-                .filter(
-                    Transaction.user_id == user_id,
-                    Transaction.type == "income",
-                )
-                .scalar()
-            )
-
-            expense_total = (
-                db.query(
-                    func.coalesce(
-                        func.sum(Transaction.amount),
-                        Decimal("0.00"),
-                    )
-                )
-                .filter(
-                    Transaction.user_id == user_id,
-                    Transaction.type == "expense",
-                )
-                .scalar()
-            )
-
-            income_total = income_total or Decimal("0.00")
-            expense_total = expense_total or Decimal("0.00")
-
-            accounts = (
-                db.query(Account)
-                .filter(Account.user_id == user_id)
-                .all()
-            )
-
-            accounts_data = [
-                {
-                    "name": account.name,
-                    "balance": account.initial_balance or Decimal("0.00"),
-                }
-                for account in accounts
-            ]
-
-            balance = income_total + expense_total
-
-            financial_data = {
-                "summary": {
-                    "income_total": income_total,
-                    "expense_total": expense_total,
-                    "balance": balance,
-                },
-                "categories": [],
-                "accounts": accounts_data,
-                "user_id": user_id,
-                "period": period,
-            }
-
-        except Exception as e:
-            return {
-                "reply": "Erro ao processar dados financeiros.",
-                "debug": str(e),
-            }
-
+        message: str,
+        period: str | None = None,
+    ) -> dict:
         if not N8N_WEBHOOK:
-            return {
-                "reply": "Webhook do n8n não configurado no backend."
-            }
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="O assistente não está configurado.",
+            )
 
-        response = None
+        financial_data = build_financial_context(db, user_id)
+        financial_data["period"] = period
+
+        payload = {
+            "input": message,
+            "context": {
+                "financial_data": financial_data,
+                "period": period or "all",
+            },
+        }
 
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                response = await client.post(
-                    N8N_WEBHOOK,
-                    json={
-                        "input": message,
-                        "context": {
-                            "financial_data": financial_data,
-                            "period": period or "all",
-                        },
-                    },
-                )
+            response = _post_to_n8n(N8N_WEBHOOK, payload)
+        except httpx.HTTPStatusError as exc:
+            log.warning("Assistente: n8n respondeu HTTP %s", exc.response.status_code)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="O assistente não conseguiu responder agora. Tente de novo em instantes.",
+            )
+        except httpx.HTTPError as exc:
+            log.warning("Assistente: falha ao chamar o n8n (%s)", type(exc).__name__)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="O assistente não conseguiu responder agora. Tente de novo em instantes.",
+            )
 
-            response.raise_for_status()
+        reply = _extract_reply(response)
 
-            text = response.text.strip()
-
-            if not text:
-                return {"reply": "Resposta vazia do n8n."}
-
-            try:
-                data = response.json()
-
-                print("N8N RAW:", data)
-
-                reply = (
-                    data.get("reply")
-                    or data.get("message")
-                    or data.get("text")
-                    or data.get("response")
-                )
-
-                if not reply:
-                    try:
-                        reply = (
-                            data.get("output", [{}])[0]
-                            .get("content", [{}])[0]
-                            .get("text")
-                        )
-                    except Exception:
-                        reply = None
-
-                if isinstance(reply, (dict, list)):
-                    reply = str(reply)
-
-                if not reply:
-                    reply = text or "Resposta vazia do n8n."
-
-                return {"reply": reply}
-
-            except Exception:
-                return {"reply": text}
-
-        except Exception as e:
-            return {
-                "reply": "Falha ao chamar n8n.",
-                "debug": {
-                    "status": response.status_code if response else None,
-                    "text": response.text if response else None,
-                    "error": str(e),
-                },
-            }
+        return {"reply": reply or "O assistente não enviou resposta."}
