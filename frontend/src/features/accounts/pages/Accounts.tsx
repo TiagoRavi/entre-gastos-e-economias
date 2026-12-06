@@ -56,6 +56,8 @@ export default function Accounts() {
 
   const deleteAccount = async (id: number) => {
 
+    if (!confirm("Excluir esta conta? Se ela tiver transações, será arquivada: some da lista, mas o histórico é mantido.")) return
+
     try {
 
       await api.delete(`/accounts/${id}`)
