@@ -33,6 +33,8 @@ type TransactionFilters = {
   status: string
   type: string
   categoryId: string
+  startDate: string  // AAAA-MM-DD, inclusivo ("" = sem limite)
+  endDate: string    // AAAA-MM-DD, inclusivo ("" = sem limite)
 }
 
 const fetchTransactions = async (f: TransactionFilters) => {
@@ -42,7 +44,9 @@ const fetchTransactions = async (f: TransactionFilters) => {
       limit: f.limit,
       status: f.status || undefined,
       transaction_type: f.type || undefined,
-      category_id: f.categoryId ? Number(f.categoryId) : undefined
+      category_id: f.categoryId ? Number(f.categoryId) : undefined,
+      start_date: f.startDate || undefined,
+      end_date: f.endDate || undefined
     }
   })
   return {
@@ -79,6 +83,8 @@ export default function Transactions() {
   const [filterStatus, setFilterStatus] = useState("")
   const [filterType, setFilterType] = useState("")
   const [filterCategoryId, setFilterCategoryId] = useState("")
+  const [filterStartDate, setFilterStartDate] = useState("")
+  const [filterEndDate, setFilterEndDate] = useState("")
   const [openTransferModal, setOpenTransferModal] = useState(false)
   
   const [transferFrom, setTransferFrom] = useState("")
@@ -106,7 +112,9 @@ export default function Transactions() {
         limit,
         status: filterStatus,
         type: filterType,
-        categoryId: filterCategoryId
+        categoryId: filterCategoryId,
+        startDate: filterStartDate,
+        endDate: filterEndDate
       }))
 
     } catch (error) {
@@ -136,7 +144,9 @@ export default function Transactions() {
       limit,
       status: filterStatus,
       type: filterType,
-      categoryId: filterCategoryId
+      categoryId: filterCategoryId,
+      startDate: filterStartDate,
+      endDate: filterEndDate
     })
       .then(applyTransactions)
       .catch((error) => console.error("Erro ao carregar transações", error))
@@ -145,7 +155,9 @@ export default function Transactions() {
     limit,
     filterStatus,
     filterType,
-    filterCategoryId
+    filterCategoryId,
+    filterStartDate,
+    filterEndDate
   ])
 
   const resetForm = () => {
@@ -484,6 +496,46 @@ export default function Transactions() {
           <option value="confirmed">Confirmado</option>
           <option value="pending">Pendente</option>
         </select>
+
+        {/* Período (datas inclusivas); cada campo limita o outro */}
+        <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          De
+          <input
+            type="date"
+            value={filterStartDate}
+            max={filterEndDate || undefined}
+            onChange={(e) => {
+              setFilterStartDate(e.target.value)
+              setPage(1)
+            }}
+          />
+        </label>
+
+        <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          Até
+          <input
+            type="date"
+            value={filterEndDate}
+            min={filterStartDate || undefined}
+            onChange={(e) => {
+              setFilterEndDate(e.target.value)
+              setPage(1)
+            }}
+          />
+        </label>
+
+        {(filterStartDate || filterEndDate) && (
+          <button
+            className="button-secondary"
+            onClick={() => {
+              setFilterStartDate("")
+              setFilterEndDate("")
+              setPage(1)
+            }}
+          >
+            Limpar datas
+          </button>
+        )}
 
       </div>
 
