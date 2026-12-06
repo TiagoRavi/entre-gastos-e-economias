@@ -135,3 +135,14 @@ def test_resumo_traz_contas_e_total(client, alice, bob):
 def test_resumo_sem_contas(client, alice):
     r = client.get(f"{API}/accounts/summary", headers=alice.headers).json()
     assert r == {"accounts": [], "total_balance": "0.00"}
+
+
+def test_excluir_informa_se_arquivou_ou_apagou(client, alice):
+    vazia = make_account(client, alice, "Vazia")["id"]
+    r = client.delete(f"{API}/accounts/{vazia}", headers=alice.headers)
+    assert r.json()["result"] == "deleted"
+
+    usada = make_account(client, alice, "Usada")["id"]
+    make_tx(client, alice, usada, "-1.00")
+    r = client.delete(f"{API}/accounts/{usada}", headers=alice.headers)
+    assert r.json()["result"] == "archived"

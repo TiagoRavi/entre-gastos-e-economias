@@ -144,8 +144,8 @@ def remove_user_account(
 
     if account_has_transactions(db, account_id):
         archive_account(db, account)
-        return {"message": "Account archived"}
+        return {"message": "Account archived", "result": "archived"}
 
     delete_account(db, account_id)
 
-    return {"message": "Account deleted"}
+    return {"message": "Account deleted", "result": "deleted"}
