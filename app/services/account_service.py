@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.core.clock import hoje_local
 from app.models.transaction import Transaction
 from app.repositories.account_repository import (
+    account_has_transactions,
+    archive_account,
     create_account,
     get_accounts_by_user,
     get_account_by_id,
@@ -76,9 +78,11 @@ def remove_user_account(
     user_id: int,
     account_id: int,
 ):
+    """Conta com transações é ARQUIVADA (histórico e transferências ficam
+    intactos); conta sem transações é apagada de verdade."""
     account = get_account_by_id(db, account_id)
 
-    if not account:
+    if not account or account.archived_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Account not found",
@@ -89,6 +93,10 @@ def remove_user_account(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized",
         )
+
+    if account_has_transactions(db, account_id):
+        archive_account(db, account)
+        return {"message": "Account archived"}
 
     delete_account(db, account_id)
 

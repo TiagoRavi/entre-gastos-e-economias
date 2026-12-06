@@ -32,7 +32,8 @@ def create_user_transaction(
 ):
     account = get_account_by_id(db, account_id)
 
-    if not account:
+    # Conta arquivada não recebe lançamentos novos.
+    if not account or account.archived_at is not None:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
             detail="Account not found",
@@ -113,7 +114,14 @@ def update_user_transaction(
 
     account = get_account_by_id(db, account_id)
 
-    if not account or account.user_id != user_id:
+    # Pode continuar na conta arquivada em que já está, mas não ir para uma.
+    movendo_para_arquivada = (
+        account is not None
+        and account.archived_at is not None
+        and account_id != transaction.account_id
+    )
+
+    if not account or account.user_id != user_id or movendo_para_arquivada:
         raise HTTPException(
             status_code=404,
             detail="Conta não encontrada."

@@ -8,15 +8,25 @@ from app.models.account import Account
 from app.models.transaction import Transaction
 
 
-def _exigir_contas_do_usuario(db: Session, user_id: int, ids: list[int]) -> None:
-    # Ambas as contas precisam existir e pertencer ao usuário.
+def _exigir_contas_do_usuario(
+    db: Session,
+    user_id: int,
+    ids: list[int],
+    ja_usadas: set[int] = frozenset(),
+) -> None:
+    # Ambas as contas precisam existir, pertencer ao usuário e estar ativas.
     # A mesma resposta (404) vale para "não existe" e "é de outro usuário".
-    donas = (
-        db.query(Account.id)
-        .filter(Account.user_id == user_id, Account.id.in_(ids))
-        .count()
-    )
-    if donas != len(set(ids)):
+    # Na edição, uma conta arquivada que JÁ era ponta da transferência é aceita.
+    validas = {
+        account_id
+        for account_id, archived_at in (
+            db.query(Account.id, Account.archived_at)
+            .filter(Account.user_id == user_id, Account.id.in_(ids))
+            .all()
+        )
+        if archived_at is None or account_id in ja_usadas
+    }
+    if validas != set(ids):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Account not found",
@@ -120,7 +130,12 @@ class TransferService:
             )
 
         _validar(from_account_id, to_account_id, amount)
-        _exigir_contas_do_usuario(db, user_id, [from_account_id, to_account_id])
+        _exigir_contas_do_usuario(
+            db,
+            user_id,
+            [from_account_id, to_account_id],
+            ja_usadas={saida.account_id, entrada.account_id},
+        )
 
         saida.account_id = from_account_id
         saida.amount = -amount

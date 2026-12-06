@@ -1,8 +1,10 @@
 from decimal import Decimal
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.account import Account
+from app.models.transaction import Transaction
 
 
 def create_account(
@@ -30,9 +32,13 @@ def get_accounts_by_user(
     db: Session,
     user_id: int,
 ):
+    # Só contas ativas: as arquivadas não aparecem nas listas.
     return (
         db.query(Account)
-        .filter(Account.user_id == user_id)
+        .filter(
+            Account.user_id == user_id,
+            Account.archived_at.is_(None),
+        )
         .all()
     )
 
@@ -63,5 +69,28 @@ def delete_account(
 
     db.delete(account)
     db.commit()
+
+    return account
+
+def account_has_transactions(
+    db: Session,
+    account_id: int,
+) -> bool:
+    return (
+        db.query(Transaction.id)
+        .filter(Transaction.account_id == account_id)
+        .first()
+        is not None
+    )
+
+
+def archive_account(
+    db: Session,
+    account: Account,
+) -> Account:
+    account.archived_at = func.now()
+
+    db.commit()
+    db.refresh(account)
 
     return account

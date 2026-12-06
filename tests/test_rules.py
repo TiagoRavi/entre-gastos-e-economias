@@ -120,7 +120,6 @@ def test_r2_excluir_uma_ponta_exclui_o_par(client, alice):
 
 # ---------- contas: arquivar em vez de apagar ----------
 
-@pytest.mark.xfail(reason="Conta com transações deve ser arquivada, não apagar histórico")
 def test_excluir_conta_com_transacoes_preserva_historico(client, alice):
     acc = make_account(client, alice)["id"]
     make_tx(client, alice, acc, "-10.00", status="confirmed")
@@ -129,7 +128,6 @@ def test_excluir_conta_com_transacoes_preserva_historico(client, alice):
     assert len(list_tx(client, alice)) == 1
 
 
-@pytest.mark.xfail(reason="Excluir conta não pode deixar a outra ponta de uma transferência sozinha")
 def test_excluir_conta_nao_deixa_transferencia_pela_metade(client, alice):
     # Vale para qualquer solução (recusar ou arquivar): todo transfer_id
     # que sobrar no banco precisa continuar com as duas pontas.
@@ -143,6 +141,66 @@ def test_excluir_conta_nao_deixa_transferencia_pela_metade(client, alice):
             "GROUP BY transfer_id HAVING count(*) <> 2"
         )).all()
     assert incompletas == []
+
+
+def test_arquivar_conta_mantem_saldo_da_outra_ponta(client, alice):
+    a = make_account(client, alice, "A", initial_balance="500.00")["id"]
+    b = make_account(client, alice, "B")["id"]
+    assert transfer(client, alice, a, b, "100.00").status_code == 201
+    r = client.delete(f"{API}/accounts/{a}", headers=alice.headers)
+    assert r.status_code == 200 and r.json()["message"] == "Account archived"
+    assert [x["id"] for x in list_accounts(client, alice)] == [b]
+    assert _saldo(client, alice, b) == Decimal("100.00")
+    assert len(list_tx(client, alice)) == 2
+
+
+def test_excluir_conta_sem_transacoes_apaga_de_verdade(client, alice):
+    acc = make_account(client, alice)["id"]
+    r = client.delete(f"{API}/accounts/{acc}", headers=alice.headers)
+    assert r.status_code == 200 and r.json()["message"] == "Account deleted"
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM accounts")).scalar() == 0
+
+
+def test_conta_arquivada_nao_recebe_lancamentos(client, alice):
+    arq = make_account(client, alice, "Arquivada")["id"]
+    ativa = make_account(client, alice, "Ativa")["id"]
+    make_tx(client, alice, arq, "-10.00", status="confirmed")
+    client.delete(f"{API}/accounts/{arq}", headers=alice.headers)
+
+    r = client.post(f"{API}/transactions/", headers=alice.headers,
+                    json={"account_id": arq, "type": "expense", "amount": "-5.00",
+                          "date": HOJE.isoformat()})
+    assert r.status_code == 404
+    assert transfer(client, alice, ativa, arq, "5.00").status_code == 404
+    assert transfer(client, alice, arq, ativa, "5.00").status_code == 404
+    # Excluir de novo: já não aparece para o usuário.
+    assert client.delete(f"{API}/accounts/{arq}", headers=alice.headers).status_code == 404
+
+
+def test_editar_lancamentos_de_conta_arquivada(client, alice):
+    arq = make_account(client, alice, "Arquivada", initial_balance="500.00")["id"]
+    ativa = make_account(client, alice, "Ativa")["id"]
+    tx = make_tx(client, alice, arq, "-10.00", status="confirmed")
+    tid = transfer(client, alice, arq, ativa, "100.00").json()["transfer_id"]
+    client.delete(f"{API}/accounts/{arq}", headers=alice.headers)
+
+    # Continua na mesma conta arquivada: pode corrigir.
+    r = client.put(f"{API}/transactions/{tx['id']}", headers=alice.headers,
+                   json={"account_id": arq, "type": "expense", "amount": "-12.00",
+                         "date": HOJE.isoformat()})
+    assert r.status_code == 200, r.text
+    r = client.put(f"{API}/transfers/{tid}", headers=alice.headers,
+                   json={"from_account_id": arq, "to_account_id": ativa,
+                         "amount": "120.00", "date": HOJE.isoformat()})
+    assert r.status_code == 200, r.text
+
+    # Mover um lançamento ativo PARA a conta arquivada: não.
+    outro = make_tx(client, alice, ativa, "-1.00", status="confirmed")
+    r = client.put(f"{API}/transactions/{outro['id']}", headers=alice.headers,
+                   json={"account_id": arq, "type": "expense", "amount": "-1.00",
+                         "date": HOJE.isoformat()})
+    assert r.status_code == 404
 
 
 # ---------- categorias: excluir não pode apagar transações ----------
