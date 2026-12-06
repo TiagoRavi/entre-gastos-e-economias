@@ -135,7 +135,7 @@ export default function FinanceAssistantButton() {
       </button>
 
       {open && (
-        <div style={panel}>
+        <div className="assistant-panel" style={panel}>
           <div style={header}>
             <div>
               <strong>Assistente Financeiro</strong>

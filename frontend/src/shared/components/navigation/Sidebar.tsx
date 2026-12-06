@@ -1,6 +1,12 @@
 import { Link, useLocation } from "react-router-dom"
 
-export default function Sidebar() {
+interface SidebarProps {
+  // Só tem efeito abaixo de 1024px, onde a barra é uma gaveta (layout.css)
+  open?: boolean
+  onNavigate?: () => void
+}
+
+export default function Sidebar({ open = false, onNavigate }: SidebarProps) {
   const location = useLocation()
 
   const menu = [
@@ -12,7 +18,7 @@ export default function Sidebar() {
   ]
 
   return (
-    <aside style={sidebarStyle}>
+    <aside className={`app-sidebar${open ? " is-open" : ""}`} style={sidebarStyle}>
       <div style={topGlow} />
 
       <div style={logoWrapper}>
@@ -23,7 +29,7 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <nav style={{ flex: 1 }}>
+      <nav style={{ flex: 1 }} aria-label="Menu principal">
         <div style={sectionTitle}>MENU</div>
 
         <ul style={menuList}>
@@ -34,6 +40,8 @@ export default function Sidebar() {
               <li key={item.path}>
                 <Link
                   to={item.path}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
                   style={{
                     ...linkStyle,
                     ...(active ? activeLink : {})
@@ -68,12 +76,8 @@ export default function Sidebar() {
   )
 }
 
+// Posição, largura e z-index: .app-sidebar em shared/styles/layout.css
 const sidebarStyle = {
-  position: "fixed" as const,
-  top: 0,
-  left: 0,
-  width: "260px",
-  height: "100vh",
   background: "linear-gradient(180deg, #0f172a 0%, #111827 50%, #0b1120 100%)",
   color: "white",
   padding: "24px 18px",
@@ -81,7 +85,6 @@ const sidebarStyle = {
   flexDirection: "column" as const,
   borderRight: "1px solid rgba(255,255,255,0.08)",
   overflowY: "auto" as const,
-  zIndex: 999,
   boxShadow: "8px 0 30px rgba(0,0,0,0.35)",
   backdropFilter: "blur(12px)"
 }

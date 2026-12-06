@@ -14,13 +14,35 @@ function getInitials(name?: string) {
   return (parts[0][0] + parts[1][0]).toUpperCase()
 }
 
-export default function Topbar() {
+interface TopbarProps {
+  // Presentes só no painel (com barra lateral); sem eles a barra ocupa a
+  // largura toda, como na landing.
+  menuOpen?: boolean
+  onMenuClick?: () => void
+}
+
+export default function Topbar({ menuOpen = false, onMenuClick }: TopbarProps) {
   const { user, logout, isAuthenticated } = useAuth()
   const [open, setOpen] = useState(false)
 
   return (
-    <header style={topbarStyle}>
+    <header
+      className={`app-topbar${onMenuClick ? "" : " app-topbar--full"}`}
+      style={topbarStyle}
+    >
       <div style={topbarGlow} />
+
+      {onMenuClick && (
+        <button
+          type="button"
+          className="menu-toggle"
+          onClick={onMenuClick}
+          aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+          aria-expanded={menuOpen}
+        >
+          {menuOpen ? "✕" : "☰"}
+        </button>
+      )}
 
       <div style={rightArea}>
         {!isAuthenticated && (
@@ -42,14 +64,17 @@ export default function Topbar() {
         {isAuthenticated && (
           <div style={avatarContainer}>
             <button
+              className="topbar-profile"
               style={profileButton}
               onClick={() => setOpen(!open)}
+              aria-label="Menu do usuário"
+              aria-expanded={open}
             >
               <div style={avatar}>
                 {getInitials(user?.name || user?.email)}
               </div>
 
-              <div style={userInfo}>
+              <div className="topbar-user-info" style={userInfo}>
                 <span style={userName}>
                   {user?.name || "Usuário"}
                 </span>
@@ -58,7 +83,7 @@ export default function Topbar() {
                 </span>
               </div>
 
-              <span style={chevron}>
+              <span className="topbar-chevron" style={chevron}>
                 {open ? "▴" : "▾"}
               </span>
             </button>
@@ -111,20 +136,14 @@ export default function Topbar() {
   )
 }
 
+// Posição, altura e padding: .app-topbar em shared/styles/layout.css
 const topbarStyle = {
-  position: "fixed" as const,
-  top: 0,
-  left: "260px",
-  right: 0,
-  height: "72px",
   display: "flex",
   alignItems: "center",
   justifyContent: "flex-end",
-  padding: "0 28px",
   background: "rgba(15, 23, 42, 0.88)",
   borderBottom: "1px solid rgba(255,255,255,0.08)",
   color: "white",
-  zIndex: 1000,
   backdropFilter: "blur(14px)",
   boxShadow: "0 8px 30px rgba(0,0,0,0.18)"
 }
@@ -194,7 +213,6 @@ const profileButton = {
   padding: "8px 10px 8px 8px",
   cursor: "pointer",
   color: "white",
-  minWidth: "220px",
   backdropFilter: "blur(12px)",
   boxShadow: "0 8px 20px rgba(0,0,0,0.18)"
 }

@@ -1,0 +1,134 @@
+/* ============================= */
+/* LAYOUT DO PAINEL              */
+/* Desktop: barra lateral fixa.  */
+/* < 1024px: barra vira gaveta   */
+/* aberta pelo botão ☰.          */
+/* ============================= */
+
+:root {
+  --sidebar-width: 260px;
+  --topbar-height: 72px;
+}
+
+.app-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--sidebar-width);
+  height: 100vh;
+  z-index: 1100;
+  transition: transform 0.25s ease;
+}
+
+.app-topbar {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-width);
+  right: 0;
+  height: var(--topbar-height);
+  padding: 0 28px;
+  z-index: 1000;
+}
+
+/* Páginas sem barra lateral (ex.: landing) */
+.app-topbar--full {
+  left: 0;
+}
+
+.app-main {
+  margin-left: var(--sidebar-width);
+  padding-top: var(--topbar-height);
+  min-height: 100vh;
+}
+
+.app-content {
+  flex: 1;
+  /* embaixo: espaço para o botão flutuante do assistente */
+  padding: 32px 40px 96px;
+  min-width: 0;
+}
+
+.menu-toggle {
+  display: none;
+}
+
+.app-backdrop {
+  display: none;
+}
+
+.topbar-profile {
+  min-width: 220px;
+}
+
+/* Painel do assistente nunca mais largo que a tela */
+.assistant-panel {
+  max-width: calc(100vw - 32px);
+}
+
+@media (max-width: 1023px) {
+  .app-sidebar {
+    transform: translateX(-100%);
+  }
+
+  .app-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .app-topbar {
+    left: 0;
+    padding: 0 16px;
+  }
+
+  .app-main {
+    margin-left: 0;
+  }
+
+  .app-content {
+    padding: 20px 16px 96px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    margin-right: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: white;
+    font-size: 20px;
+    cursor: pointer;
+  }
+
+  .app-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 1050;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Topbar só com o avatar */
+  .topbar-profile {
+    min-width: 0;
+  }
+
+  .topbar-user-info,
+  .topbar-chevron {
+    display: none !important;
+  }
+
+  .assistant-panel {
+    right: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar {
+    transition: none;
+  }
+}

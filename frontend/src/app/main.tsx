@@ -12,6 +12,7 @@ import "../shared/styles/buttons.css"
 import "../shared/styles/forms.css"
 import "../shared/styles/table.css"
 import "../shared/styles/cards.css"
+import "../shared/styles/layout.css"
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
