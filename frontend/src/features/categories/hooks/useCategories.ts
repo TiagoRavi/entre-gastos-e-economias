@@ -4,6 +4,7 @@ import { api } from "../../../api/client"
 interface Category {
   id: number
   name: string
+  type: string
 }
 
 export const useCategories = () => {
