@@ -139,6 +139,13 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   topbar); visual em `shared/styles/navigation.css`, posição e gaveta
   (< 1024px) em `layout.css`. `/profile` e `/settings` não existem: no menu
   do usuário aparecem desabilitados ("em breve").
+- **Login/cadastro** (`features/auth`): erros mostrados na tela com
+  `apiErrorMessage` (mensagens da API em pt-BR). O interceptor de
+  `api/client.ts` redireciona todo 401 para `/login`, exceto o do próprio
+  `/auth/login` (senha errada). Após cadastrar, entra direto no Dashboard.
+- **CSS**: todo CSS importado vai para um bundle só e vale no app inteiro.
+  Nunca use seletores globais (`*`, `body`, `button`) em CSS de página;
+  globais ficam em `shared/styles/base.css`.
 
 ## Banco e migrações
 
