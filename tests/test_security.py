@@ -50,7 +50,13 @@ def test_login_mensagem_igual_para_email_inexistente_e_senha_errada(client, alic
     r1 = _login(client, "alice@exemplo-teste.com", "senha-errada-123")
     r2 = _login(client, "ninguem@exemplo-teste.com", "senha-errada-123")
     assert r1.status_code == r2.status_code == 401
-    assert r1.json() == r2.json()
+    assert r1.json() == r2.json() == {"detail": "E-mail ou senha incorretos."}
+
+
+def test_cadastro_com_email_repetido_em_portugues(client, alice):
+    r = _cadastro(client, "uma-senha-boa-42", email="alice@exemplo-teste.com")
+    assert r.status_code == 400
+    assert r.json() == {"detail": "Este e-mail já está cadastrado."}
 
 
 def test_login_bloqueia_apos_tentativas_erradas(client, alice):
