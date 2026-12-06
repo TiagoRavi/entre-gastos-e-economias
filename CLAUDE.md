@@ -40,8 +40,9 @@ antigo e o resultado é enganoso.
 Mudou código do backend e quer ver no app? `docker compose up -d --build api`
 (o entrypoint aplica migrations pendentes no banco real: faça backup antes).
 
-Não há lint nem formatter configurado no backend. No frontend, o lint ainda
-tem erros antigos: compare antes/depois do arquivo que você mexeu.
+Não há lint nem formatter configurado no backend. No frontend, `npm run lint`
+deve terminar com 0 erros e `npm run build` deve passar (3 avisos de
+dependência de hooks são intencionais). Não há testes automatizados de frontend.
 
 ## Arquitetura do backend
 
@@ -89,7 +90,8 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
 - **Nunca** usar `cascade="all, delete-orphan"` de conta/categoria para
   transações: exclusão nunca pode apagar histórico financeiro.
 - A API serializa `Decimal` como **string** (`"1115.45"`): no frontend sempre
-  `Number(...)` antes de somar ou formatar.
+  `Number(...)` antes de somar ou formatar (tipo `Money` em
+  `features/dashboard/types/dashboard.types.ts`).
 
 ## Banco e migrações
 
@@ -136,21 +138,18 @@ Prioridade aproximada; remova o item quando for corrigido.
 1. `domain/indicators/projection_indicator.py` faz média por transação × 30 e
    conta pendentes. Falta definir a regra da projeção (endpoint não usado pelo
    frontend, assim como `savings-rate`).
-2. Build do frontend quebrado: `features/dashboard/types/dashboard.types.ts` foi
-   sobrescrito com uma cópia do hook `useDashboard` no commit `513e179` (os
-   tipos originais estão em `b3669a7`, desatualizados). Lint com 12 erros.
-3. Assistente (`services/assistant_service.py`): envia `user_id` e dados ao n8n,
+2. Assistente (`services/assistant_service.py`): envia `user_id` e dados ao n8n,
    `print` da resposta, devolve `debug` com erros ao cliente, rota `async` com
    consultas síncronas, totais incluem pendentes/transferências.
-4. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
+3. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
    duplicado concorrente viram 500. `status`, tipo de conta e de categoria não
    são validados (frontend usa `bank`/`credit_card`; constantes dizem
    `checking`/`credit`).
-5. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
-6. Indicadores carregam todas as transações do usuário em memória (N+1 na
+4. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
+5. Indicadores carregam todas as transações do usuário em memória (N+1 na
    categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
-7. Não há tela para ver ou desarquivar contas arquivadas.
-8. Código morto: `api/v1/endpoints/assistant.py`, `services/report_service.py`,
+6. Não há tela para ver ou desarquivar contas arquivadas.
+7. Código morto: `api/v1/endpoints/assistant.py`, `services/report_service.py`,
    `get_db_session()`, componentes `TransactionListCard`/`TransferModal`/
    `TransactionModal`/`TransactionItem` e o hook `useTransactions`.
    A URL da API está fixa em `frontend/src/api/client.ts`.
