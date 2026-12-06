@@ -194,7 +194,7 @@ def get_user_budget_summary(
     total_limit = Decimal("0.00")
     total_spent = Decimal("0.00")
 
-    for row in get_budget_spending(db, user_id, m, year):
+    for row in get_budget_spending(db, user_id, m, year, until=hoje_local()):
         limit = row.monthly_limit
         spent = row.spent or Decimal("0.00")
         percentage = (

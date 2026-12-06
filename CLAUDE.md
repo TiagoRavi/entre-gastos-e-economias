@@ -88,6 +88,10 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   transação, ao criar e ao editar.
 - **R1:** só transações `confirmed` com data **até hoje** contam no saldo e nos
   indicadores/orçamento. `pending` e lançamentos futuros só entram em previsão.
+  Aplicada em `account_service` (saldo), `indicator_service._load_all_transactions`
+  (todos os indicadores e o assistente) e `budget_repository.get_budget_spending`
+  (`until=hoje_local()`). A API aceita confirmada com data futura: ela aparece
+  na lista e entra nos números quando o dia chega (decisão de 2026-12-06).
 - **R2:** transferência = par de transações (expense na origem, income no
   destino) ligado pelo mesmo `transfer_id` (UUID). Nasce `confirmed`, não conta
   como receita nem despesa, e é editada (`PUT /transfers/{id}`) e excluída
@@ -219,14 +223,11 @@ Prioridade aproximada; remova o item quando for corrigido.
    frontend, assim como `savings-rate`).
 2. Sem handler global: e-mail duplicado concorrente e textos longos em
    campos ainda não validados viram 500.
-3. R1 só é aplicada por inteiro no saldo das contas: indicadores e gasto do
-   orçamento contam `confirmed` do mês **inclusive com data futura**. Falta
-   decidir/aplicar o "até hoje" lá também.
-4. Indicadores carregam todas as transações do usuário em memória (N+1 na
+3. Indicadores carregam todas as transações do usuário em memória (N+1 na
    categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
-5. Código morto: `services/report_service.py`, `get_db_session()`,
+4. Código morto: `services/report_service.py`, `get_db_session()`,
    componentes `features/transactions/components/TransactionModal.tsx` e
    `TransactionItem.tsx` (a tela usa `TransactionFormModal`/`TransferFormModal`).
    A URL da API está fixa em `frontend/src/api/client.ts`.
-6. Assistente sem limite de chamadas por usuário (cada pergunta custa uma
+5. Assistente sem limite de chamadas por usuário (cada pergunta custa uma
    chamada paga à OpenAI) e sem histórico: cada pergunta é respondida isolada.

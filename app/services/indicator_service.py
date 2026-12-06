@@ -113,10 +113,17 @@ def _load_all_transactions(
     user_id: int,
 ):
     # Transferências só movem dinheiro entre contas: não são receita nem despesa.
+    # R1: confirmada com data futura só conta quando o dia chegar (igual ao
+    # saldo das contas). Pendentes ficam: só entram em previsão.
+    hoje = hoje_local()
     return [
         t
         for t in get_all_transactions_by_user(db, user_id)
         if getattr(t, "transfer_id", None) is None
+        and not (
+            _normalize_status(getattr(t, "status", None)) == "confirmed"
+            and t.date > hoje
+        )
     ]
 
 

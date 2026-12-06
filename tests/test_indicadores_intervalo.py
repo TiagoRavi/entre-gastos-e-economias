@@ -13,26 +13,26 @@ def _get(client, user, path, **params):
 
 @pytest.fixture
 def tres_meses(client, alice):
-    """Setembro a janeiro, uma despesa e uma receita por mês."""
+    """Maio a setembro de 2026 (passado), uma despesa e uma receita por mês."""
     acc = make_account(client, alice)["id"]
     cat = make_category(client, alice, "Mercado")["id"]
     sal = make_category(client, alice, "Salário", type="income")["id"]
     for dia, gasto, ganho in (
-        (date(2026, 9, 30), "-1.00", "10.00"),
-        (date(2026, 10, 1), "-100.00", "1000.00"),
-        (date(2026, 11, 15), "-200.00", "1000.00"),
-        (date(2026, 12, 31), "-300.00", "1000.00"),
-        (date(2027, 1, 1), "-5.00", "50.00"),
+        (date(2026, 5, 31), "-1.00", "10.00"),
+        (date(2026, 6, 1), "-100.00", "1000.00"),
+        (date(2026, 7, 15), "-200.00", "1000.00"),
+        (date(2026, 8, 31), "-300.00", "1000.00"),
+        (date(2026, 9, 1), "-5.00", "50.00"),
     ):
         make_tx(client, alice, acc, gasto, status="confirmed", day=dia, category_id=cat)
         make_tx(client, alice, acc, ganho, type="income", status="confirmed", day=dia, category_id=sal)
 
 
 def test_saldo_soma_o_intervalo_inclusive(client, alice, tres_meses):
-    r = _get(client, alice, "balance", start_month="2026-10", end_month="2026-12")
+    r = _get(client, alice, "balance", start_month="2026-06", end_month="2026-08")
     assert r.status_code == 200, r.text
     dados = r.json()
-    assert (dados["start_month"], dados["end_month"], dados["month"]) == ("2026-10", "2026-12", "2026-12")
+    assert (dados["start_month"], dados["end_month"], dados["month"]) == ("2026-06", "2026-08", "2026-08")
     m = dados["monthly"]
     assert (dec(m["income"]), dec(m["expense"]), dec(m["result"])) == (
         Decimal("3000.00"), Decimal("600.00"), Decimal("2400.00")
@@ -42,18 +42,18 @@ def test_saldo_soma_o_intervalo_inclusive(client, alice, tres_meses):
 
 
 def test_categorias_no_intervalo(client, alice, tres_meses):
-    despesas = _get(client, alice, "expenses-by-category", start_month="2026-10", end_month="2026-11").json()
+    despesas = _get(client, alice, "expenses-by-category", start_month="2026-06", end_month="2026-07").json()
     assert dec(despesas["monthly"]["total"]) == Decimal("300.00")
 
-    receitas = _get(client, alice, "income-by-category", start_month="2026-12", end_month="2027-01").json()
+    receitas = _get(client, alice, "income-by-category", start_month="2026-08", end_month="2026-09").json()
     assert dec(receitas["monthly"]["total"]) == Decimal("1050.00")
 
 
 def test_intervalo_de_um_mes_igual_ao_mes(client, alice, tres_meses):
-    por_mes = _get(client, alice, "balance", month="2026-11").json()
-    por_intervalo = _get(client, alice, "balance", start_month="2026-11", end_month="2026-11").json()
+    por_mes = _get(client, alice, "balance", month="2026-07").json()
+    por_intervalo = _get(client, alice, "balance", start_month="2026-07", end_month="2026-07").json()
     assert por_mes == por_intervalo
-    assert (por_mes["start_month"], por_mes["end_month"]) == ("2026-11", "2026-11")
+    assert (por_mes["start_month"], por_mes["end_month"]) == ("2026-07", "2026-07")
 
 
 @pytest.mark.parametrize(
