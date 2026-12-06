@@ -90,7 +90,13 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   Gasto = despesas `confirmed` da categoria no mês, sem transferências.
   Situação (`budget_service.budget_status`): `exceeded` se gasto > limite,
   `attention` a partir de 70% do limite, senão `ok`. `GET /budgets/summary`
-  devolve `{month, items, totals}` já calculado.
+  devolve `{month, month_status, items, totals}` já calculado.
+- **Economia (orçamento):** quando o mês **fecha** (`month_status = closed`,
+  pelo dia em São Paulo), a sobra de cada orçamento vira economia
+  (`savings` = limite − gasto, negativa se estourou) e a economia do mês é o
+  **saldo líquido** (sobras − estouros). Mês atual/futuro: `savings = null`,
+  porque a sobra ainda pode ser gasta. Ex.: aluguel orçado 1000, pago 900 →
+  100 de economia para alocar/investir.
 - **Excluir conta:** com transações → **arquivada** (`accounts.archived_at`):
   some das listas, não recebe lançamentos/transferências novos, mas o histórico
   e as transferências ficam intactos e o que já está nela pode ser editado.
