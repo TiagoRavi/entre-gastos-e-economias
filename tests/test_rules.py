@@ -8,8 +8,10 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import text
 
 from app.core.clock import hoje_local
+from app.core.database import engine
 from tests.helpers import (
     API, dec, list_accounts, list_tx, make_account, make_category, make_tx, transfer,
 )
@@ -127,6 +129,34 @@ def test_excluir_conta_com_transacoes_preserva_historico(client, alice):
     assert len(list_tx(client, alice)) == 1
 
 
+@pytest.mark.xfail(reason="Excluir conta não pode deixar a outra ponta de uma transferência sozinha")
+def test_excluir_conta_nao_deixa_transferencia_pela_metade(client, alice):
+    # Vale para qualquer solução (recusar ou arquivar): todo transfer_id
+    # que sobrar no banco precisa continuar com as duas pontas.
+    a = make_account(client, alice, "A", initial_balance="500.00")["id"]
+    b = make_account(client, alice, "B")["id"]
+    assert transfer(client, alice, a, b, "100.00").status_code == 201
+    client.delete(f"{API}/accounts/{a}", headers=alice.headers)
+    with engine.connect() as conn:
+        incompletas = conn.execute(text(
+            "SELECT transfer_id FROM transactions WHERE transfer_id IS NOT NULL "
+            "GROUP BY transfer_id HAVING count(*) <> 2"
+        )).all()
+    assert incompletas == []
+
+
+# ---------- categorias: excluir não pode apagar transações ----------
+
+@pytest.mark.xfail(reason="Excluir categoria apaga as transações dela (cascade delete-orphan)")
+def test_excluir_categoria_preserva_transacoes(client, alice):
+    # Vale para qualquer solução (recusar, arquivar ou mover para "Sem categoria").
+    acc = make_account(client, alice)["id"]
+    cat = make_category(client, alice, "Mercado")["id"]
+    make_tx(client, alice, acc, "-30.00", status="confirmed", category_id=cat)
+    client.delete(f"{API}/categories/{cat}", headers=alice.headers)
+    assert len(list_tx(client, alice)) == 1
+
+
 # ---------- orçamento: gasto só de confirmadas ----------
 
 def test_orcamento_gasto_so_confirmadas(client, alice):
@@ -163,3 +193,29 @@ def test_saldo_de_cada_conta_e_independente(client, alice):
 
 def test_listar_contas_sem_contas(client, alice):
     assert list_accounts(client, alice) == []
+
+
+# ---------- taxa de poupança: (receita - despesa) / receita ----------
+
+def _taxa_poupanca(client, user):
+    r = client.get(f"{API}/indicators/savings-rate", headers=user.headers)
+    assert r.status_code == 200, r.text
+    return dec(r.json()["monthly"]["savings_rate"])
+
+
+@pytest.mark.xfail(reason="Soma as despesas negativas: 1000 de receita e 300 de despesa dá 130%")
+def test_taxa_de_poupanca_desconta_as_despesas(client, alice):
+    acc = make_account(client, alice)["id"]
+    make_tx(client, alice, acc, "1000.00", type="income", status="confirmed")
+    make_tx(client, alice, acc, "-300.00", type="expense", status="confirmed")
+    assert _taxa_poupanca(client, alice) == Decimal("0.7")
+
+
+@pytest.mark.xfail(reason="R1: conta transações pendentes")
+def test_taxa_de_poupanca_ignora_pendentes(client, alice):
+    acc = make_account(client, alice)["id"]
+    make_tx(client, alice, acc, "1000.00", type="income", status="confirmed")
+    make_tx(client, alice, acc, "-300.00", type="expense", status="confirmed")
+    make_tx(client, alice, acc, "5000.00", type="income", status="pending")
+    make_tx(client, alice, acc, "-500.00", type="expense", status="pending")
+    assert _taxa_poupanca(client, alice) == Decimal("0.7")
