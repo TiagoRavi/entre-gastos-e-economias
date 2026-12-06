@@ -73,7 +73,11 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   pronto (totais, situação, limites, mês padrão); validações são impostas pela
   API, mesmo que a tela as espelhe para não oferecer opção inválida.
 - **Sinal:** receita (`income`) é gravada positiva; despesa (`expense`)
-  negativa. Saldo = soma direta dos valores.
+  negativa. Saldo = soma direta dos valores. **Quem aplica o sinal é o
+  backend** (`transaction_service._valor_com_sinal`): o cliente manda o valor
+  positivo (despesa já negativa ainda é aceita; receita negativa é recusada).
+- **Categoria da transação** precisa ser do mesmo tipo (receita/despesa) da
+  transação, ao criar e ao editar.
 - **R1:** só transações `confirmed` com data **até hoje** contam no saldo e nos
   indicadores/orçamento. `pending` e lançamentos futuros só entram em previsão.
 - **R2:** transferência = par de transações (expense na origem, income no
@@ -179,9 +183,9 @@ Prioridade aproximada; remova o item quando for corrigido.
 1. `domain/indicators/projection_indicator.py` faz média por transação × 30 e
    conta pendentes. Falta definir a regra da projeção (endpoint não usado pelo
    frontend, assim como `savings-rate`).
-2. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
-   duplicado concorrente viram 500. `status` e tipo de conta não
-   são validados (frontend usa `bank`/`credit_card`; constantes dizem
+2. Sem handler global: e-mail duplicado concorrente e textos longos fora
+   de transações/categorias (ex.: nome de conta) viram 500. Tipo de conta não
+   é validado (frontend usa `bank`/`credit_card`; constantes dizem
    `checking`/`credit`).
 3. R1 só é aplicada por inteiro no saldo das contas: indicadores e gasto do
    orçamento contam `confirmed` do mês **inclusive com data futura**. Falta
@@ -190,7 +194,8 @@ Prioridade aproximada; remova o item quando for corrigido.
    categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
 5. Não há tela para ver ou desarquivar contas arquivadas.
 6. Código morto: `services/report_service.py`, `get_db_session()`,
-   componentes `TransactionModal`/`TransactionItem`.
+   componentes `features/transactions/components/TransactionModal.tsx` e
+   `TransactionItem.tsx` (a tela usa `TransactionFormModal`/`TransferFormModal`).
    A URL da API está fixa em `frontend/src/api/client.ts`.
 7. Assistente sem limite de chamadas por usuário (cada pergunta custa uma
    chamada paga à OpenAI) e sem histórico: cada pergunta é respondida isolada.
