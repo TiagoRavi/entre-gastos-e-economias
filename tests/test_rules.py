@@ -203,7 +203,6 @@ def _taxa_poupanca(client, user):
     return dec(r.json()["monthly"]["savings_rate"])
 
 
-@pytest.mark.xfail(reason="Soma as despesas negativas: 1000 de receita e 300 de despesa dá 130%")
 def test_taxa_de_poupanca_desconta_as_despesas(client, alice):
     acc = make_account(client, alice)["id"]
     make_tx(client, alice, acc, "1000.00", type="income", status="confirmed")
@@ -211,7 +210,6 @@ def test_taxa_de_poupanca_desconta_as_despesas(client, alice):
     assert _taxa_poupanca(client, alice) == Decimal("0.7")
 
 
-@pytest.mark.xfail(reason="R1: conta transações pendentes")
 def test_taxa_de_poupanca_ignora_pendentes(client, alice):
     acc = make_account(client, alice)["id"]
     make_tx(client, alice, acc, "1000.00", type="income", status="confirmed")
