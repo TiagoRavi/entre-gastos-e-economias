@@ -134,6 +134,11 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   direto com `formatBRL` (`shared/utils/money.ts`), sem `Number()`; valores
   digitados viram texto com `parseBRLInput`. Única exceção: gráficos Recharts
   usam número só para desenhar a barra; o que aparece vem da string.
+- **Navegação**: páginas do menu em
+  `shared/components/navigation/navItems.ts` (barra lateral e título da
+  topbar); visual em `shared/styles/navigation.css`, posição e gaveta
+  (< 1024px) em `layout.css`. `/profile` e `/settings` não existem: no menu
+  do usuário aparecem desabilitados ("em breve").
 
 ## Banco e migrações
 
