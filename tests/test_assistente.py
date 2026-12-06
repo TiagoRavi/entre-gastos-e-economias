@@ -1,6 +1,6 @@
-"""Assistente financeiro: o que vai para o n8n e o que volta ao navegador.
+"""Assistente financeiro: o que vai para a OpenAI e o que volta ao navegador.
 
-O n8n é simulado (nada sai da máquina nos testes).
+A OpenAI é simulada (nada sai da máquina nos testes).
 """
 import json
 from decimal import Decimal
@@ -8,30 +8,35 @@ from decimal import Decimal
 import httpx
 import pytest
 
+from app.core.config import settings
 from app.services import assistant_service
 from tests.helpers import API, make_account, make_tx, transfer
 
-URL_FALSA = "http://n8n.invalido/webhook/segredo-do-webhook"
+CHAVE_FALSA = "sk-chave-falsa-de-teste"
+
+
+def _resposta_openai(texto):
+    return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": texto}}]})
 
 
 @pytest.fixture()
-def n8n(monkeypatch):
-    """Substitui a chamada ao n8n e guarda o que seria enviado."""
+def openai(monkeypatch):
+    """Substitui a chamada à OpenAI e guarda o que seria enviado."""
     enviados = []
-    estado = {"resposta": httpx.Response(200, json={"reply": "Olá do n8n"}), "erro": None}
+    estado = {"resposta": _resposta_openai("Olá da IA"), "erro": None}
 
-    def falso(url, payload):
+    def falso(payload):
         json.dumps(payload)  # o payload precisa ser serializável de verdade
         enviados.append(payload)
         if estado["erro"]:
             raise estado["erro"]
         resposta = estado["resposta"]
-        resposta.request = httpx.Request("POST", url)
+        resposta.request = httpx.Request("POST", "https://api.openai.invalido/v1/chat/completions")
         resposta.raise_for_status()
         return resposta
 
-    monkeypatch.setattr(assistant_service, "N8N_WEBHOOK", URL_FALSA)
-    monkeypatch.setattr(assistant_service, "_post_to_n8n", falso)
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", CHAVE_FALSA)
+    monkeypatch.setattr(assistant_service, "_post_to_openai", falso)
     return {"enviados": enviados, "estado": estado}
 
 
@@ -40,21 +45,31 @@ def _perguntar(client, user, message="Como estão meus gastos?"):
                        json={"message": message})
 
 
-def test_resposta_do_n8n_chega_ao_usuario(client, alice, n8n):
+def _contexto(enviado):
+    """Os dados financeiros que foram no prompt (mensagem de sistema)."""
+    texto = next(m["content"] for m in enviado["messages"]
+                 if m["content"].startswith("Dados financeiros do usuário:"))
+    return json.loads(texto.split("\n", 1)[1])
+
+
+def test_resposta_da_ia_chega_ao_usuario(client, alice, openai):
     r = _perguntar(client, alice)
     assert r.status_code == 200, r.text
-    assert r.json() == {"reply": "Olá do n8n"}
-    assert n8n["enviados"][0]["input"] == "Como estão meus gastos?"
+    assert r.json() == {"reply": "Olá da IA"}
+    enviado = openai["enviados"][0]
+    assert enviado["model"] == settings.OPENAI_MODEL
+    assert enviado["messages"][-1] == {"role": "user", "content": "Como estão meus gastos?"}
 
 
-def test_nao_envia_user_id_nem_email(client, alice, n8n):
+def test_nao_envia_user_id_email_nem_chave(client, alice, openai):
     _perguntar(client, alice)
-    enviado = json.dumps(n8n["enviados"][0])
+    enviado = json.dumps(openai["enviados"][0], ensure_ascii=False)
     assert "user_id" not in enviado
     assert "alice@exemplo-teste.com" not in enviado
+    assert CHAVE_FALSA not in enviado
 
 
-def test_resumo_usa_os_numeros_do_dashboard(client, alice, n8n):
+def test_contexto_usa_os_numeros_do_dashboard(client, alice, openai):
     a = make_account(client, alice, "Banco", initial_balance="100.00")["id"]
     b = make_account(client, alice, "Poupança")["id"]
     make_tx(client, alice, a, "1000.00", type="income", status="confirmed")
@@ -63,79 +78,93 @@ def test_resumo_usa_os_numeros_do_dashboard(client, alice, n8n):
     assert transfer(client, alice, a, b, "200.00").status_code == 201          # R2: fora
 
     _perguntar(client, alice)
-    dados = n8n["enviados"][0]["context"]["financial_data"]
+    dados = _contexto(openai["enviados"][0])
 
-    assert dados["summary"] == {
-        "income_total": "1000.00", "expense_total": "300.00", "balance": "700.00",
-    }
-    assert dados["month"]["result"] == "700.00"
-    saldos = {c["name"]: Decimal(c["balance"]) for c in dados["accounts"]}
+    assert dados["acumulado"] == {"receitas": "1000.00", "despesas": "300.00", "resultado": "700.00"}
+    assert dados["mes_atual"]["resultado"] == "700.00"
+    saldos = {c["nome"]: Decimal(c["saldo_atual"]) for c in dados["contas"]}
     assert saldos == {"Banco": Decimal("600.00"), "Poupança": Decimal("200.00")}
 
 
-def test_resumo_nao_mistura_usuarios(client, alice, bob, n8n):
+def test_contexto_nao_mistura_usuarios(client, alice, bob, openai):
     acc = make_account(client, bob, "Conta do Bob")["id"]
     make_tx(client, bob, acc, "5000.00", type="income", status="confirmed")
     _perguntar(client, alice)
-    dados = n8n["enviados"][0]["context"]["financial_data"]
-    assert dados["accounts"] == []
-    assert dados["summary"]["income_total"] == "0.00"
+    dados = _contexto(openai["enviados"][0])
+    assert dados["contas"] == []
+    assert dados["acumulado"]["receitas"] == "0.00"
 
 
-def test_conta_arquivada_fica_fora_do_resumo(client, alice, n8n):
+def test_conta_arquivada_fica_fora_do_contexto(client, alice, openai):
     acc = make_account(client, alice, "Antiga")["id"]
     make_tx(client, alice, acc, "-10.00", status="confirmed")
     client.delete(f"{API}/accounts/{acc}", headers=alice.headers)
     _perguntar(client, alice)
-    assert n8n["enviados"][0]["context"]["financial_data"]["accounts"] == []
+    assert _contexto(openai["enviados"][0])["contas"] == []
 
 
 @pytest.mark.parametrize("erro", [
-    httpx.ConnectError("conexão recusada em http://n8n.invalido/webhook/segredo-do-webhook"),
+    httpx.ConnectError("conexão recusada em https://api.openai.invalido"),
     httpx.ReadTimeout("timeout"),
 ])
-def test_falha_de_rede_nao_vaza_detalhes(client, alice, n8n, erro):
-    n8n["estado"]["erro"] = erro
+def test_falha_de_rede_nao_vaza_detalhes(client, alice, openai, erro):
+    openai["estado"]["erro"] = erro
     r = _perguntar(client, alice)
     assert r.status_code == 502
-    assert "segredo-do-webhook" not in r.text
+    assert "openai.invalido" not in r.text
     assert "debug" not in r.text
 
 
-def test_erro_http_do_n8n_nao_vaza_corpo(client, alice, n8n):
-    n8n["estado"]["resposta"] = httpx.Response(500, text="Traceback interno do n8n")
+@pytest.mark.parametrize("codigo", [401, 429, 500])
+def test_erro_http_da_openai_nao_vaza_corpo(client, alice, openai, codigo):
+    openai["estado"]["resposta"] = httpx.Response(
+        codigo, json={"error": {"message": "Incorrect API key provided: sk-chave..."}}
+    )
     r = _perguntar(client, alice)
     assert r.status_code == 502
-    assert "Traceback" not in r.text
+    assert "API key" not in r.text and "sk-" not in r.text
 
 
-def test_resposta_vazia_do_n8n(client, alice, n8n):
-    n8n["estado"]["resposta"] = httpx.Response(200, text="")
+def test_resposta_sem_conteudo(client, alice, openai):
+    openai["estado"]["resposta"] = httpx.Response(200, json={"choices": []})
     r = _perguntar(client, alice)
     assert r.status_code == 200
     assert r.json()["reply"] == "O assistente não enviou resposta."
 
 
-def test_resposta_no_formato_output_content(client, alice, n8n):
-    n8n["estado"]["resposta"] = httpx.Response(
-        200, json={"output": [{"content": [{"text": "Resposta aninhada"}]}]}
-    )
-    assert _perguntar(client, alice).json()["reply"] == "Resposta aninhada"
-
-
-def test_sem_webhook_configurado(client, alice, monkeypatch):
-    monkeypatch.setattr(assistant_service, "N8N_WEBHOOK", None)
+def test_sem_chave_configurada(client, alice, monkeypatch):
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", None)
     r = _perguntar(client, alice)
     assert r.status_code == 503
+    assert r.json()["detail"] == "O assistente não está configurado."
 
 
 @pytest.mark.parametrize("message", ["", "   ", "x" * 2001])
-def test_pergunta_invalida(client, alice, n8n, message):
+def test_pergunta_invalida(client, alice, openai, message):
     assert _perguntar(client, alice, message).status_code == 422
-    assert n8n["enviados"] == []
+    assert openai["enviados"] == []
 
 
-def test_exige_login(client, n8n):
+def test_exige_login(client, openai):
     r = client.post(f"{API}/assistant/finance", json={"message": "oi"})
     assert r.status_code == 401
-    assert n8n["enviados"] == []
+    assert openai["enviados"] == []
+
+
+def test_requisicao_http_para_a_openai(monkeypatch):
+    """Formato real da chamada (sem rede): URL, chave no cabeçalho, timeout."""
+    capturado = {}
+
+    def post_falso(url, headers, json, timeout):
+        capturado.update(url=url, headers=headers, json=json, timeout=timeout)
+        return httpx.Response(200, json={}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", CHAVE_FALSA)
+    monkeypatch.setattr(settings, "OPENAI_BASE_URL", "https://api.openai.com/v1/")
+    monkeypatch.setattr(assistant_service.httpx, "post", post_falso)
+
+    assistant_service._post_to_openai({"model": "x", "messages": []})
+
+    assert capturado["url"] == "https://api.openai.com/v1/chat/completions"
+    assert capturado["headers"] == {"Authorization": f"Bearer {CHAVE_FALSA}"}
+    assert capturado["timeout"] == settings.OPENAI_TIMEOUT_SECONDS

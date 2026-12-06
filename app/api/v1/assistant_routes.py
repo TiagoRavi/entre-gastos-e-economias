@@ -14,7 +14,7 @@ async def finance_assistant_options():
 
 
 # Rota síncrona (def): o FastAPI roda em thread separada, então as consultas
-# ao banco e a espera pelo n8n não travam o event loop.
+# ao banco e a espera pela OpenAI não travam o event loop.
 @router.post("/finance", response_model=FinanceAssistantResponse)
 def finance_assistant(
     payload: FinanceAssistantRequest,

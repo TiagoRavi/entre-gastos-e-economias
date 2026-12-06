@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     LOGIN_MAX_ATTEMPTS_PER_IP: int = 20
     LOGIN_WINDOW_SECONDS: int = 300
 
+    # Assistente financeiro (OpenAI). Sem chave, o assistente responde 503.
+    OPENAI_API_KEY: str | None = None
+    OPENAI_MODEL: str = "gpt-4o-mini"
+    OPENAI_BASE_URL: str = "https://api.openai.com/v1"
+    OPENAI_TIMEOUT_SECONDS: float = 30.0
+
     class Config:
         env_file = ".env"
         extra = "ignore"   # permite variáveis extras no .env

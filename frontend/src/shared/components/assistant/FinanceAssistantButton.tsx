@@ -139,7 +139,7 @@ export default function FinanceAssistantButton() {
           <div style={header}>
             <div>
               <strong>Assistente Financeiro</strong>
-              <div style={subtitle}>n8n + OpenAI</div>
+              <div style={subtitle}>OpenAI</div>
             </div>
 
             <button

@@ -1,26 +1,36 @@
-"""Assistente financeiro: repassa a pergunta ao webhook do n8n com um resumo
-das finanças do usuário.
+"""Assistente financeiro: responde perguntas do usuário com a API da OpenAI,
+usando um resumo das finanças dele como contexto.
 
 Privacidade: o que sai do sistema é só a pergunta e o resumo abaixo (sem
-user_id, e-mail ou transações individuais). Respostas e erros do n8n não são
-devolvidos ao navegador nem gravados no log, só o tipo de falha.
+user_id, e-mail ou transações individuais). Erros e respostas da OpenAI não
+são devolvidos ao navegador nem gravados no log, só o tipo de falha.
 """
+import json
 import logging
-import os
 from decimal import Decimal
 
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.services.account_service import list_user_accounts
 from app.services.indicator_service import get_balance_indicator
 
 
-N8N_WEBHOOK = os.getenv("N8N_FINANCE_ASSISTANT_WEBHOOK")
-N8N_TIMEOUT_S = 20.0
-
 log = logging.getLogger(__name__)
+
+MAX_RESPOSTA_TOKENS = 800
+
+INSTRUCOES = """Você é o assistente financeiro do app "Entre Gastos e Economias".
+Responda sempre em português do Brasil, de forma clara e curta.
+Use apenas os dados financeiros fornecidos abaixo; se faltar informação para
+responder, diga isso em vez de inventar números. Valores estão em reais (BRL).
+"Receitas" e "despesas" contam só lançamentos confirmados e não incluem
+transferências entre contas. Dê dicas práticas quando fizer sentido, sem
+apresentá-las como recomendação profissional de investimento."""
+
+MSG_INDISPONIVEL = "O assistente não conseguiu responder agora. Tente de novo em instantes."
 
 
 def _money(value) -> str:
@@ -36,65 +46,58 @@ def build_financial_context(db: Session, user_id: int) -> dict:
     acumulado = indicador["accumulated"]
 
     return {
-        "summary": {
-            "income_total": _money(acumulado["income"]),
-            "expense_total": _money(acumulado["expense"]),
-            "balance": _money(acumulado["result"]),
+        "acumulado": {
+            "receitas": _money(acumulado["income"]),
+            "despesas": _money(acumulado["expense"]),
+            "resultado": _money(acumulado["result"]),
         },
-        "month": {
-            "reference": indicador["month"],
-            "income_total": _money(mes["income"]),
-            "expense_total": _money(mes["expense"]),
-            "result": _money(mes["result"]),
+        "mes_atual": {
+            "referencia": indicador["month"],
+            "receitas": _money(mes["income"]),
+            "despesas": _money(mes["expense"]),
+            "resultado": _money(mes["result"]),
         },
-        "categories": [],
-        "accounts": [
+        "contas": [
             {
-                "name": account.name,
-                "type": account.type,
-                "balance": _money(account.balance),
+                "nome": account.name,
+                "tipo": account.type,
+                "saldo_atual": _money(account.balance),
             }
             for account in list_user_accounts(db, user_id)
         ],
     }
 
 
-def _post_to_n8n(url: str, payload: dict) -> httpx.Response:
-    response = httpx.post(url, json=payload, timeout=N8N_TIMEOUT_S)
+def build_openai_payload(message: str, financial_data: dict) -> dict:
+    contexto = json.dumps(financial_data, ensure_ascii=False, indent=2)
+    return {
+        "model": settings.OPENAI_MODEL,
+        "messages": [
+            {"role": "system", "content": INSTRUCOES},
+            {"role": "system", "content": f"Dados financeiros do usuário:\n{contexto}"},
+            {"role": "user", "content": message},
+        ],
+        "max_completion_tokens": MAX_RESPOSTA_TOKENS,
+    }
+
+
+def _post_to_openai(payload: dict) -> httpx.Response:
+    response = httpx.post(
+        f"{settings.OPENAI_BASE_URL.rstrip('/')}/chat/completions",
+        headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+        json=payload,
+        timeout=settings.OPENAI_TIMEOUT_SECONDS,
+    )
     response.raise_for_status()
     return response
 
 
 def _extract_reply(response: httpx.Response) -> str | None:
-    text = response.text.strip()
-    if not text:
-        return None
-
     try:
-        data = response.json()
-    except ValueError:
-        return text  # n8n respondeu texto puro
-
-    if not isinstance(data, dict):
-        return str(data)
-
-    reply = (
-        data.get("reply")
-        or data.get("message")
-        or data.get("text")
-        or data.get("response")
-    )
-
-    if not reply:
-        try:
-            reply = data["output"][0]["content"][0]["text"]
-        except (KeyError, IndexError, TypeError):
-            reply = None
-
-    if isinstance(reply, (dict, list)):
-        reply = str(reply)
-
-    return reply or text
+        content = response.json()["choices"][0]["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+    return content.strip() if isinstance(content, str) else None
 
 
 class AssistantService:
@@ -106,37 +109,26 @@ class AssistantService:
         message: str,
         period: str | None = None,
     ) -> dict:
-        if not N8N_WEBHOOK:
+        if not settings.OPENAI_API_KEY:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="O assistente não está configurado.",
             )
 
-        financial_data = build_financial_context(db, user_id)
-        financial_data["period"] = period
-
-        payload = {
-            "input": message,
-            "context": {
-                "financial_data": financial_data,
-                "period": period or "all",
-            },
-        }
+        payload = build_openai_payload(message, build_financial_context(db, user_id))
 
         try:
-            response = _post_to_n8n(N8N_WEBHOOK, payload)
+            response = _post_to_openai(payload)
         except httpx.HTTPStatusError as exc:
-            log.warning("Assistente: n8n respondeu HTTP %s", exc.response.status_code)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="O assistente não conseguiu responder agora. Tente de novo em instantes.",
-            )
+            codigo = exc.response.status_code
+            if codigo in (401, 403):
+                log.error("Assistente: OpenAI recusou a chave (HTTP %s)", codigo)
+            else:
+                log.warning("Assistente: OpenAI respondeu HTTP %s", codigo)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=MSG_INDISPONIVEL)
         except httpx.HTTPError as exc:
-            log.warning("Assistente: falha ao chamar o n8n (%s)", type(exc).__name__)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="O assistente não conseguiu responder agora. Tente de novo em instantes.",
-            )
+            log.warning("Assistente: falha ao chamar a OpenAI (%s)", type(exc).__name__)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=MSG_INDISPONIVEL)
 
         reply = _extract_reply(response)
 
