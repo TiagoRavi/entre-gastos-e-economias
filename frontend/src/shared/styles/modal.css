@@ -15,7 +15,9 @@
 
 .modal-container{
   background:#ffffff;
-  width:520px;
+  width:min(520px, calc(100vw - 32px));
+  max-height:calc(100vh - 32px);
+  overflow-y:auto;
   border-radius:14px;
   padding:28px;
   box-shadow:0 20px 40px rgba(0,0,0,0.15);
@@ -89,6 +91,13 @@
   outline:none;
   border-color:#6366f1;
   box-shadow:0 0 0 2px rgba(99,102,241,.15);
+}
+
+
+@media (max-width: 519px){
+  .modal-container{ padding:20px; }
+  .modal-grid{ grid-template-columns:1fr; }
+  .form-group.full{ grid-column:auto; }
 }
 
 

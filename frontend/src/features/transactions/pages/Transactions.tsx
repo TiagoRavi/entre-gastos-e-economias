@@ -1,1029 +1,410 @@
 import { useEffect, useState } from "react"
 import { api } from "../../../api/client"
-import { todayLocal } from "../../../shared/utils/date"
+import { apiErrorMessage } from "../../../shared/utils/apiError"
+import { formatBRL, withoutSign } from "../../../shared/utils/money"
+import TransactionFormModal from "../components/TransactionFormModal"
+import TransferFormModal from "../components/TransferFormModal"
+import type { Account, Category, Transaction } from "../types"
+import "../transactions.css"
 
-type Account = {
-  id: number
-  name: string
-}
-
-type Category = {
-  id: number
-  name: string
-}
-
-type TransactionStatus = "pending" | "confirmed"
-
-type Transaction = {
-  id: number
-  account_id: number
-  category_id: number | null
-  type: "income" | "expense"
-  amount: number | string
-  description: string | null
-  date: string
-  status: TransactionStatus
-  transfer_id?: string | null
-  category?: Category
-}
-
-type TransactionFilters = {
-  page: number
-  limit: number
-  status: string
+type Filters = {
   type: string
+  accountId: string
   categoryId: string
-  startDate: string  // AAAA-MM-DD, inclusivo ("" = sem limite)
-  endDate: string    // AAAA-MM-DD, inclusivo ("" = sem limite)
+  status: string
+  startDate: string // AAAA-MM-DD, inclusivo ("" = sem limite)
+  endDate: string   // AAAA-MM-DD, inclusivo ("" = sem limite)
 }
 
-const fetchTransactions = async (f: TransactionFilters) => {
+const NO_FILTERS: Filters = { type: "", accountId: "", categoryId: "", status: "", startDate: "", endDate: "" }
+
+type Page = { items: Transaction[]; total: number; pages: number }
+
+const fetchTransactions = async (filters: Filters, page: number, limit: number): Promise<Page> => {
   const res = await api.get("/transactions/", {
     params: {
-      page: f.page,
-      limit: f.limit,
-      status: f.status || undefined,
-      transaction_type: f.type || undefined,
-      category_id: f.categoryId ? Number(f.categoryId) : undefined,
-      start_date: f.startDate || undefined,
-      end_date: f.endDate || undefined
+      page,
+      limit,
+      transaction_type: filters.type || undefined,
+      account_id: filters.accountId || undefined,
+      category_id: filters.categoryId || undefined,
+      status: filters.status || undefined,
+      start_date: filters.startDate || undefined,
+      end_date: filters.endDate || undefined
     }
   })
-  return {
-    items: (res.data.items || []) as Transaction[],
-    pages: (res.data.pages || 1) as number
-  }
+  return { items: res.data.items ?? [], total: res.data.total ?? 0, pages: res.data.pages ?? 1 }
 }
 
-// ESTADO:
+// "2026-12-06" → "06/12/2026"
+const formatDate = (date: string) => {
+  const [year, month, day] = date.split("-")
+  return `${day}/${month}/${year}`
+}
+
 export default function Transactions() {
-
-  const [editingTransaction, setEditingTransaction] =
-  useState<Transaction | null>(null)
-
-  const today = todayLocal()
-
-  const [transactions, setTransactions] = useState<Transaction[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
 
-  const [accountId, setAccountId] = useState("")
-  const [categoryId, setCategoryId] = useState("")
-  const [type, setType] = useState<"income" | "expense">("expense")
-  const [amount, setAmount] = useState("")
-  const [description, setDescription] = useState("")
-  const [date, setDate] = useState(today)
-
-  const [openModal, setOpenModal] = useState(false)
-  const [openMenuId, setOpenMenuId] = useState<number | null>(null)
-
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [page, setPage] = useState(1)
   const [limit, setLimit] = useState(10)
-  const [totalPages, setTotalPages] = useState(1)
-  const [filterStatus, setFilterStatus] = useState("")
-  const [filterType, setFilterType] = useState("")
-  const [filterCategoryId, setFilterCategoryId] = useState("")
-  const [filterStartDate, setFilterStartDate] = useState("")
-  const [filterEndDate, setFilterEndDate] = useState("")
-  const [openTransferModal, setOpenTransferModal] = useState(false)
-  
-  const [transferFrom, setTransferFrom] = useState("")
-  const [transferTo, setTransferTo] = useState("")
-  const [transferAmount, setTransferAmount] = useState("")
-  const [transferDate, setTransferDate] = useState(today)
-  const [transferDescription, setTransferDescription] = useState("")
+  const [data, setData] = useState<Page | null>(null)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
-  const toggleMenu = (id: number) => {
-    setOpenMenuId(prev => prev === id ? null : id)
-  }
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const applyTransactions = (data: { items: Transaction[], pages: number }) => {
-    setTransactions(data.items)
-    setTotalPages(data.pages)
-  }
-
-  // Recarrega após criar/editar/excluir, com os filtros atuais.
-  const loadTransactions = async () => {
-
-    try {
-
-      applyTransactions(await fetchTransactions({
-        page,
-        limit,
-        status: filterStatus,
-        type: filterType,
-        categoryId: filterCategoryId,
-        startDate: filterStartDate,
-        endDate: filterEndDate
-      }))
-
-    } catch (error) {
-      console.error("Erro ao carregar transações", error)
-    }
-
-  }
+  // Modais: undefined = fechado; null = nova transação
+  const [editing, setEditing] = useState<Transaction | null | undefined>(undefined)
+  const [transferOpen, setTransferOpen] = useState(false)
 
   // Contas e categorias: só na montagem. O estado é aplicado no callback
   // da promise, não de forma síncrona no efeito (regra do React Compiler).
   useEffect(() => {
-    Promise.all([
-      api.get("/accounts/"),
-      api.get("/categories/")
-    ])
+    Promise.all([api.get("/accounts/"), api.get("/categories/")])
       .then(([accountsRes, categoriesRes]) => {
         setAccounts(accountsRes.data)
         setCategories(categoriesRes.data)
       })
-      .catch((error) => console.error("Erro ao carregar dados", error))
+      .catch((error) => console.error("Erro ao carregar contas e categorias", error))
   }, [])
 
-  // Transações: na montagem e sempre que a página ou um filtro muda.
+  // Transações: na montagem e sempre que a página, os filtros ou os dados mudam.
   useEffect(() => {
-    fetchTransactions({
-      page,
-      limit,
-      status: filterStatus,
-      type: filterType,
-      categoryId: filterCategoryId,
-      startDate: filterStartDate,
-      endDate: filterEndDate
-    })
-      .then(applyTransactions)
-      .catch((error) => console.error("Erro ao carregar transações", error))
-  }, [
-    page,
-    limit,
-    filterStatus,
-    filterType,
-    filterCategoryId,
-    filterStartDate,
-    filterEndDate
-  ])
-
-  const resetForm = () => {
-    setAccountId("")
-    setCategoryId("")
-    setType("expense")
-    setAmount("")
-    setDescription("")
-    setDate(today)
-  }
-
-  const editTransaction = (transaction: Transaction) => {
-    setEditingTransaction(transaction)
-
-    setAccountId(String(transaction.account_id))
-
-    setCategoryId(
-      transaction.category_id
-        ? String(transaction.category_id)
-        : ""
-    )
-
-    setType(transaction.type)
-
-    setAmount(
-      Math.abs(Number(transaction.amount)).toLocaleString("pt-BR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
+    let ignore = false
+    fetchTransactions(filters, page, limit)
+      .then((result) => {
+        if (ignore) return
+        setData(result)
+        setLoadError(false)
       })
-    )
-
-    setDescription(transaction.description || "")
-    setDate(transaction.date)
-
-    setOpenMenuId(null)
-    setOpenModal(true)
-  }
-
-  const getCategoryName = (categoryId: number | null) => {
-
-    if (!categoryId) return "Sem categoria"
-
-    const category = categories.find(c => c.id === categoryId)
-    return category ? category.name : "Sem categoria"
-
-  }
-
-  const createTransaction = async () => {
-
-    if (!accountId || !amount) return
-
-    try {
-
-      let value = Number(
-        amount
-          .replace(/\./g, "")
-          .replace(",", ".")
-      )
-
-      value = type === "expense"
-        ? -Math.abs(value)
-        : Math.abs(value)
-
-      await api.post("/transactions/", {
-        account_id: Number(accountId),
-        category_id: categoryId ? Number(categoryId) : null,
-        type,
-        amount: value,
-        description,
-        status: "pending",
-        date
+      .catch((error) => {
+        if (ignore) return
+        console.error("Erro ao carregar transações", error)
+        setLoadError(true)
       })
-
-      resetForm()
-      await loadTransactions()
-      setOpenModal(false)
-
-    } catch (error) {
-      console.error("Erro ao criar transação", error)
+    return () => {
+      ignore = true
     }
+  }, [filters, page, limit, reloadKey])
 
+  const reload = () => setReloadKey((k) => k + 1)
+
+  // Qualquer filtro novo volta para a página 1.
+  const updateFilter = (key: keyof Filters, value: string) => {
+    setFilters((current) => {
+      const next = { ...current, [key]: value }
+      // Ao trocar o tipo, a categoria escolhida pode não ser mais desse tipo.
+      if (key === "type" && value) {
+        const cat = categories.find((c) => String(c.id) === current.categoryId)
+        if (cat && cat.type !== value) next.categoryId = ""
+      }
+      return next
+    })
+    setPage(1)
   }
 
-  const updateTransaction = async () => {
-    if (!editingTransaction || !accountId || !amount) {
-      alert("Preencha os campos obrigatórios.")
+  const hasFilters = Object.values(filters).some(Boolean)
+
+  const filterCategories = filters.type ? categories.filter((c) => c.type === filters.type) : categories
+
+  const accountName = (id: number) => accounts.find((a) => a.id === id)?.name ?? "Conta arquivada"
+
+  const categoryName = (t: Transaction) => {
+    if (t.transfer_id) return "Transferência"
+    if (!t.category_id) return "Sem categoria"
+    return categories.find((c) => c.id === t.category_id)?.name ?? "Sem categoria"
+  }
+
+  const runAction = async (action: () => Promise<unknown>, fallback: string) => {
+    setOpenMenuId(null)
+    setActionError(null)
+    try {
+      await action()
+      reload()
+    } catch (error) {
+      setActionError(apiErrorMessage(error, fallback))
+    }
+  }
+
+  const confirmTransaction = (t: Transaction) =>
+    runAction(() => api.patch(`/transactions/${t.id}/confirm`), "Não foi possível conciliar a transação.")
+
+  const deleteTransaction = (t: Transaction) => {
+    const msg = t.transfer_id
+      ? "Excluir esta transferência? As duas pontas (saída e entrada) serão excluídas."
+      : "Excluir esta transação?"
+    if (!confirm(msg)) {
+      setOpenMenuId(null)
       return
     }
-
-    try {
-      const parsedAmount = Number(
-        amount
-          .replace(/\./g, "")
-          .replace(",", ".")
-      )
-
-      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-        alert("Informe um valor válido.")
-        return
-      }
-
-      const value =
-        type === "expense"
-          ? -Math.abs(parsedAmount)
-          : Math.abs(parsedAmount)
-
-      await api.put(`/transactions/${editingTransaction.id}`, {
-        account_id: Number(accountId),
-        category_id: categoryId ? Number(categoryId) : null,
-        type,
-        amount: value,
-        description,
-        date
-      })
-
-      resetForm()
-      setEditingTransaction(null)
-
-      await loadTransactions()
-
-      setOpenModal(false)
-
-    } catch (error) {
-      console.error("Erro ao atualizar transação:", error)
-      alert("Não foi possível atualizar a transação.")
-    }
+    runAction(() => api.delete(`/transactions/${t.id}`), "Não foi possível excluir a transação.")
   }
 
-  const createTransfer = async () => {
-
-  if (!transferFrom || !transferTo || !transferAmount) return
-
-  if (transferFrom === transferTo) {
-    alert("Conta origem e destino não podem ser iguais")
-    return
+  const closeModals = () => {
+    setEditing(undefined)
+    setTransferOpen(false)
   }
 
-  try {
-
-    await api.post("/transfers/", {
-      from_account_id: Number(transferFrom),
-      to_account_id: Number(transferTo),
-      amount: Number(
-        transferAmount
-          .replace(/\./g, "")
-          .replace(",", ".")
-      ),
-      description: transferDescription,
-      date: transferDate
-    })
-
-    setTransferFrom("")
-    setTransferTo("")
-    setTransferAmount("")
-    setTransferDescription("")
-    setTransferDate(today)
-
-    await loadTransactions()
-
-    setOpenTransferModal(false)
-
-  } catch (error) {
-    console.error("Erro ao transferir", error)
-  }
-
-}
-
-  const deleteTransaction = async (id: number) => {
-
-    if (!confirm("Deseja excluir esta transação? (Se for uma transferência, as duas pontas serão excluídas.)")) return
-
-    try {
-
-      await api.delete(`/transactions/${id}`)
-      await loadTransactions()
-
-    } catch (error) {
-      console.error("Erro ao excluir transação", error)
-    }
-
-  }
-
-  const confirmTransaction = async (id: number) => {
-
-    try {
-
-      await api.patch(`/transactions/${id}/confirm`)
-      await loadTransactions()
-
-    } catch (error) {
-      console.error("Erro ao confirmar transação", error)
-    }
-
-  }
-
-  const formatCurrency = (value: number | string | null | undefined) =>
-  Number(value ?? 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })
-
-  const menuItem: React.CSSProperties = {
-    padding: "10px 12px",
-    border: "none",
-    background: "transparent",
-    textAlign: "left",
-    cursor: "pointer",
-    fontSize: "14px"
-  }
-
-  const getStatusBadge = (status: TransactionStatus) => {
-
-    if (status === "confirmed") {
-      return (
-        <span style={{
-          background: "#dcfce7",
-          color: "#166534",
-          padding: "4px 8px",
-          borderRadius: "6px",
-          fontSize: "12px",
-          fontWeight: 500
-        }}>
-          Confirmado
-        </span>
-      )
-    }
-
-    return (
-      <span style={{
-        background: "#fef9c3",
-        color: "#92400e",
-        padding: "4px 8px",
-        borderRadius: "6px",
-        fontSize: "12px",
-        fontWeight: 500
-      }}>
-        Pendente
-      </span>
-    )
+  const savedFromModal = () => {
+    closeModals()
+    reload()
   }
 
   return (
-
-    <div onClick={() => setOpenMenuId(null)}>
-
-      {/* HEADER */}
-
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "20px"
-        }}
-      >
-        <h1>Transações</h1>
-
-<div style={{ display: "flex", gap: "10px" }}>
-
-  <button
-    className="button-secondary"
-    onClick={(e) => {
-      e.stopPropagation()
-      setOpenTransferModal(true)
-    }}
-  >
-    ⇄ Transferência
-        </button>
-
-        <button
-          className="button-primary"
-          onClick={(e) => {
-            e.stopPropagation()
-
-            // Limpa qualquer edição anterior
-            setEditingTransaction(null)
-
-            // Limpa os campos do formulário
-            resetForm()
-
-            // Abre o modal de criação
-            setOpenModal(true)
-          }}
-        >
-          + Nova Transação
-        </button>
-
-      </div>
-    </div>
+    <div className="transactions-page" onClick={() => setOpenMenuId(null)}>
+      <header className="tx-header">
+        <div>
+          <h1 style={{ margin: 0 }}>Transações</h1>
+          <p className="tx-muted">Receitas, despesas e transferências entre suas contas.</p>
+        </div>
+        <div className="tx-header-actions">
+          <button type="button" className="button-secondary" onClick={() => setTransferOpen(true)}>
+            ⇄ Transferência
+          </button>
+          <button type="button" className="button-primary" onClick={() => setEditing(null)}>
+            + Nova transação
+          </button>
+        </div>
+      </header>
 
       {/* FILTROS */}
+      <section className="card tx-filters" aria-label="Filtros">
+        <div className="form-group">
+          <label htmlFor="f-type">Tipo</label>
+          <select id="f-type" value={filters.type} onChange={(e) => updateFilter("type", e.target.value)}>
+            <option value="">Todos</option>
+            <option value="expense">Despesas</option>
+            <option value="income">Receitas</option>
+          </select>
+        </div>
 
-      <div
-        className="card-hover"
-        style={{
-          padding: "16px",
-          marginBottom: "16px",
-          display: "flex",
-          gap: "12px",
-          flexWrap: "wrap"
-        }}
-      >
+        <div className="form-group">
+          <label htmlFor="f-account">Conta</label>
+          <select id="f-account" value={filters.accountId} onChange={(e) => updateFilter("accountId", e.target.value)}>
+            <option value="">Todas</option>
+            {accounts.map((acc) => (
+              <option key={acc.id} value={acc.id}>{acc.name}</option>
+            ))}
+          </select>
+        </div>
 
-        <select
-          value={filterType}
-          onChange={(e) => {
-          setFilterType(e.target.value)
-          setPage(1)
-        }}
-        >
-          <option value="">Todos os tipos</option>
-          <option value="income">Receitas</option>
-          <option value="expense">Despesas</option>
-        </select>
+        <div className="form-group">
+          <label htmlFor="f-category">Categoria</label>
+          <select id="f-category" value={filters.categoryId} onChange={(e) => updateFilter("categoryId", e.target.value)}>
+            <option value="">Todas</option>
+            {filterCategories.map((cat) => (
+              <option key={cat.id} value={cat.id}>{cat.name}</option>
+            ))}
+          </select>
+        </div>
 
-        <select
-          value={filterCategoryId}
-          onChange={(e) => setFilterCategoryId(e.target.value)}
-        >
-          <option value="">Todas categorias</option>
+        <div className="form-group">
+          <label htmlFor="f-status">Status</label>
+          <select id="f-status" value={filters.status} onChange={(e) => updateFilter("status", e.target.value)}>
+            <option value="">Todos</option>
+            <option value="confirmed">Confirmado</option>
+            <option value="pending">Pendente</option>
+          </select>
+        </div>
 
-          {categories.map(cat => (
-            <option key={cat.id} value={cat.id}>
-              {cat.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
-        >
-          <option value="">Todos status</option>
-          <option value="confirmed">Confirmado</option>
-          <option value="pending">Pendente</option>
-        </select>
-
-        {/* Período (datas inclusivas); cada campo limita o outro */}
-        <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          De
+        <div className="form-group">
+          <label htmlFor="f-start">De</label>
           <input
+            id="f-start"
             type="date"
-            value={filterStartDate}
-            max={filterEndDate || undefined}
-            onChange={(e) => {
-              setFilterStartDate(e.target.value)
-              setPage(1)
-            }}
+            value={filters.startDate}
+            max={filters.endDate || undefined}
+            onChange={(e) => updateFilter("startDate", e.target.value)}
           />
-        </label>
+        </div>
 
-        <label style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          Até
+        <div className="form-group">
+          <label htmlFor="f-end">Até</label>
           <input
+            id="f-end"
             type="date"
-            value={filterEndDate}
-            min={filterStartDate || undefined}
-            onChange={(e) => {
-              setFilterEndDate(e.target.value)
-              setPage(1)
-            }}
+            value={filters.endDate}
+            min={filters.startDate || undefined}
+            onChange={(e) => updateFilter("endDate", e.target.value)}
           />
-        </label>
+        </div>
 
-        {(filterStartDate || filterEndDate) && (
+        {hasFilters && (
           <button
-            className="button-secondary"
+            type="button"
+            className="tx-clear"
             onClick={() => {
-              setFilterStartDate("")
-              setFilterEndDate("")
+              setFilters(NO_FILTERS)
               setPage(1)
             }}
           >
-            Limpar datas
+            Limpar filtros
           </button>
         )}
+      </section>
 
-      </div>
+      {loadError && <p className="tx-alert" role="alert">Não foi possível carregar as transações.</p>}
+      {actionError && <p className="tx-alert" role="alert">{actionError}</p>}
 
-      {/* TABELA */}
+      {/* LISTA: tabela no desktop, cards no celular (transactions.css) */}
+      <section className="card tx-list" aria-label="Transações">
+        {data === null && !loadError && <p className="tx-muted tx-empty">Carregando…</p>}
 
-      <div className="card-hover">
+        {data?.items.length === 0 && (
+          <div className="tx-empty">
+            <strong>{hasFilters ? "Nenhuma transação com esses filtros." : "Nenhuma transação ainda."}</strong>
+            <span className="tx-muted">
+              {hasFilters ? "Tente mudar ou limpar os filtros." : "Use \"+ Nova transação\" para registrar a primeira."}
+            </span>
+          </div>
+        )}
 
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        {data && data.items.length > 0 && (
+          <table className="tx-table">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Descrição</th>
+                <th>Conta</th>
+                <th>Categoria</th>
+                <th className="tx-right">Valor</th>
+                <th>Status</th>
+                <th><span className="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((t) => (
+                <tr key={t.id}>
+                  <td className="tx-date">{formatDate(t.date)}</td>
 
-          <thead style={{ background: "#f9fafb" }}>
-            <tr>
-              <th style={{ padding: "12px 16px", textAlign: "left" }}>Data</th>
-              <th style={{ padding: "12px 16px", textAlign: "left" }}>Descrição</th>
-              <th style={{ padding: "12px 16px", textAlign: "left" }}>Categoria</th>
-              <th style={{ padding: "12px 16px", textAlign: "left" }}>Receita</th>
-              <th style={{ padding: "12px 16px", textAlign: "left" }}>Despesa</th>
-              <th style={{ padding: "12px 16px", textAlign: "left" }}>Status</th>
-              <th style={{ padding: "12px 16px" }}>Ações</th>
-            </tr>
-          </thead>
-
-          <tbody>
-
-            {transactions.map((t) => {
-
-              const formatDate = (date: string) => {
-                const [year, month, day] = date.split("-")
-                return `${day}/${month}/${year}`
-              }
-
-              const dateFormatted = formatDate(t.date)
-
-              const displayAmount =
-                t.type === "expense"
-                  ? formatCurrency(Math.abs(Number(t.amount)))
-                  : formatCurrency(t.amount)
-
-              return (
-
-                <tr key={t.id} className="table-row">
-
-                  <td style={{ padding: "12px 16px" }}>{dateFormatted}</td>
-
-                  <td style={{ padding: "12px 16px" }}>
-                    {t.transfer_id ? "⇄ " : ""}{t.description || "Sem descrição"}
+                  <td className="tx-description">
+                    {t.transfer_id && <span className="tx-transfer-icon" aria-hidden="true">⇄ </span>}
+                    {t.description || <span className="tx-muted">Sem descrição</span>}
+                    {/* só no celular: as colunas Data/Conta/Categoria somem */}
+                    <span className="tx-meta">
+                      {formatDate(t.date)} · {accountName(t.account_id)} · {categoryName(t)}
+                    </span>
                   </td>
 
-                  <td style={{ padding: "12px 16px", color: "#6b7280" }}>
-                    {t.category?.name || getCategoryName(t.category_id)}
+                  <td className="tx-account">{accountName(t.account_id)}</td>
+
+                  <td className="tx-category">{categoryName(t)}</td>
+
+                  <td className={`tx-amount tx-right ${t.type === "income" ? "is-income" : "is-expense"}`}>
+                    <span aria-hidden="true">{t.type === "income" ? "↑ " : "↓ "}</span>
+                    <span className="sr-only">{t.type === "income" ? "Receita de " : "Despesa de "}</span>
+                    {formatBRL(withoutSign(t.amount))}
                   </td>
 
-                  <td style={{ padding: "12px 16px", color: "#16a34a", fontWeight: 600 }}>
-                    {t.type === "income" ? displayAmount : ""}
+                  <td className="tx-status">
+                    <span className={`tx-badge ${t.status === "confirmed" ? "is-confirmed" : "is-pending"}`}>
+                      {t.status === "confirmed" ? "Confirmado" : "Pendente"}
+                    </span>
                   </td>
 
-                  <td style={{ padding: "12px 16px", color: "#dc2626", fontWeight: 600 }}>
-                    {t.type === "expense" ? displayAmount : ""}
-                  </td>
-
-                  <td style={{ padding: "12px 16px" }}>
-                    {getStatusBadge(t.status)}
-                  </td>
-
-                  <td style={{ padding: "12px 16px", position: "relative" }}>
-
+                  <td className="tx-actions">
                     <button
+                      type="button"
+                      className="tx-menu-button"
+                      aria-label={`Ações para ${t.description || "transação"} de ${formatDate(t.date)}`}
+                      aria-expanded={openMenuId === t.id}
                       onClick={(e) => {
                         e.stopPropagation()
-                        toggleMenu(t.id)
-                      }}
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        cursor: "pointer",
-                        fontSize: "18px",
-                        padding: "4px 8px"
+                        setOpenMenuId((current) => (current === t.id ? null : t.id))
                       }}
                     >
                       ⋮
                     </button>
 
                     {openMenuId === t.id && (
-
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                          position: "absolute",
-                          right: 0,
-                          top: "28px",
-                          background: "white",
-                          border: "1px solid #e5e7eb",
-                          borderRadius: "6px",
-                          width: "160px",
-                          boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-                          display: "flex",
-                          flexDirection: "column",
-                          zIndex: 50
-                        }}
-                      >
-
+                      <div className="tx-menu" role="menu" onClick={(e) => e.stopPropagation()}>
                         {t.status === "pending" && (
-                          <button
-                            onClick={async () => {
-                              await confirmTransaction(t.id)
-                              setOpenMenuId(null)
-                            }}
-                            style={menuItem}
-                          >
+                          <button type="button" role="menuitem" onClick={() => confirmTransaction(t)}>
                             ✔ Conciliar
                           </button>
                         )}
-
+                        {/* transferência é editada em par; aqui só exclui */}
                         {!t.transfer_id && (
                           <button
-                            onClick={() => editTransaction(t)}
-                            style={menuItem}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              setEditing(t)
+                            }}
                           >
                             ✏️ Editar
                           </button>
                         )}
-
-                        <button
-                          onClick={async () => {
-                            await deleteTransaction(t.id)
-                            setOpenMenuId(null)
-                          }}
-                          style={{ ...menuItem, color: "#ef4444" }}
-                        >
+                        <button type="button" role="menuitem" className="is-danger" onClick={() => deleteTransaction(t)}>
                           🗑 Excluir
                         </button>
-
                       </div>
-
                     )}
-
                   </td>
-
                 </tr>
-
-              )
-
-            })}
-
-          </tbody>
-
-        </table>
-
-      </div>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       {/* PAGINAÇÃO */}
-
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginTop: "16px"
-        }}
-      >
-
-        <div>
-
-          <label style={{ marginRight: 8 }}>Itens por página:</label>
-
-          <select
-            value={limit}
-            onChange={(e) => {
-              setLimit(Number(e.target.value))
-              setPage(1)
-            }}
-          >
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-            <option value={50}>50</option>
-          </select>
-
-        </div>
-
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-
-          <button
-            className="button-secondary"
-            disabled={page <= 1}
-            onClick={() => setPage(prev => prev - 1)}
-          >
-            ← Anterior
-          </button>
-
-          <span>
-            Página {page} de {totalPages}
+      {data && data.total > 0 && (
+        <nav className="tx-pagination" aria-label="Paginação">
+          <span className="tx-muted">
+            {data.total} {data.total === 1 ? "transação" : "transações"}
           </span>
 
-          <button
-            className="button-secondary"
-            disabled={page >= totalPages}
-            onClick={() => setPage(prev => prev + 1)}
-          >
-            Próxima →
-          </button>
-
-        </div>
-
-      </div>
-
-      {/* MODAL */}
-
-      {openModal && (
-
-        <div
-          className="modal-overlay"
-          onClick={() => {
-            setOpenModal(false)
-            setEditingTransaction(null)
-            resetForm()
-          }}
-        >
-
-          <div
-            className="modal-container"
-            onClick={(e) => e.stopPropagation()}
-          >
-
-            <div className="modal-header">
-              <h2>
-                {editingTransaction
-                ? "Editar Transação"
-                : "Nova Transação"}
-                </h2>
-
-              <button
-                className="modal-close"
-                onClick={() => setOpenModal(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="modal-grid">
-
-              <div className="form-group">
-                <label>Conta</label>
-
-                <select
-                  value={accountId}
-                  onChange={(e) => setAccountId(e.target.value)}
-                >
-                  <option value="">Selecione</option>
-
-                  {accounts.map(acc => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Categoria</label>
-
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                >
-                  <option value="">Sem categoria</option>
-
-                  {categories.map(cat => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Tipo</label>
-
-                <select
-                  value={type}
-                  onChange={(e) =>
-                    setType(e.target.value as "income" | "expense")
-                  }
-                >
-                  <option value="income">Receita</option>
-                  <option value="expense">Despesa</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Data</label>
-
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Valor</label>
-
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                />
-              </div>
-
-            </div>
-
-            <div className="form-group">
-              <label>Descrição</label>
-
-              <input
-                placeholder="Descrição da transação"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: "10px",
-                marginTop: "20px"
-              }}
+          <div className="tx-pages">
+            <button type="button" className="button-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+              ← Anterior
+            </button>
+            <span>Página {page} de {data.pages}</span>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={page >= data.pages}
+              onClick={() => setPage((p) => p + 1)}
             >
-
-              <button
-                className="button-secondary"
-                onClick={() => setOpenModal(false)}
-              >
-                Cancelar
-              </button>
-
-              <button
-                className="button-primary"
-                onClick={
-                  editingTransaction
-                    ? updateTransaction
-                    : createTransaction
-                }
-              >
-                {editingTransaction
-                  ? "Salvar Alterações"
-                  : "Adicionar Transação"}
-              </button>
-
-            </div>
-
+              Próxima →
+            </button>
           </div>
 
-        </div>
-
-            )}
-
-      {/* MODAL TRANSFERÊNCIA */}
-
-      {openTransferModal && (
-
-        <div className="modal-overlay" onClick={() => setOpenTransferModal(false)}>
-
-          <div
-            className="modal-container"
-            onClick={(e) => e.stopPropagation()}
-          >
-
-            <div className="modal-header">
-              <h2>Transferência</h2>
-
-              <button
-                className="modal-close"
-                onClick={() => setOpenTransferModal(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="modal-grid">
-
-              <div className="form-group">
-                <label>Conta origem</label>
-
-                <select
-                  value={transferFrom}
-                  onChange={(e) => setTransferFrom(e.target.value)}
-                >
-                  <option value="">Selecione</option>
-
-                  {accounts.map(acc => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Conta destino</label>
-
-                <select
-                  value={transferTo}
-                  onChange={(e) => setTransferTo(e.target.value)}
-                >
-                  <option value="">Selecione</option>
-
-                  {accounts.map(acc => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Valor</label>
-
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={transferAmount}
-                  onChange={(e) => setTransferAmount(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Data</label>
-
-                <input
-                  type="date"
-                  value={transferDate}
-                  onChange={(e) => setTransferDate(e.target.value)}
-                />
-              </div>
-
-            </div>
-
-            <div className="form-group">
-              <label>Descrição</label>
-
-              <input
-                placeholder="Descrição da transferência"
-                value={transferDescription}
-                onChange={(e) => setTransferDescription(e.target.value)}
-              />
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: "10px",
-                marginTop: "20px"
+          <label className="tx-per-page">
+            Por página
+            <select
+              value={limit}
+              onChange={(e) => {
+                setLimit(Number(e.target.value))
+                setPage(1)
               }}
             >
-
-              <button
-                className="button-secondary"
-                onClick={() => {
-                  setOpenModal(false)
-                  setEditingTransaction(null)
-                  resetForm()
-                }}
-              >
-                Cancelar
-              </button>
-
-              <button
-                className="button-primary"
-                onClick={createTransfer}
-              >
-                Transferir
-              </button>
-
-            </div>
-
-          </div>
-
-        </div>
-
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+          </label>
+        </nav>
       )}
 
+      {editing !== undefined && (
+        <TransactionFormModal
+          key={editing?.id ?? "new"}
+          accounts={accounts}
+          categories={categories}
+          transaction={editing}
+          onClose={closeModals}
+          onSaved={savedFromModal}
+        />
+      )}
+
+      {transferOpen && (
+        <TransferFormModal accounts={accounts} onClose={closeModals} onSaved={savedFromModal} />
+      )}
     </div>
-
   )
-
 }
-
