@@ -66,7 +66,12 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
 
 ## Regras de negócio (confirmadas pelo dono do projeto)
 
-- **Dinheiro é `Decimal`/`Numeric(12,2)`**, nunca float.
+- **Dinheiro é `Decimal`/`Numeric(12,2)`**, nunca float — nem no backend
+  (schemas incluídos, também para percentuais derivados de dinheiro) nem no
+  frontend.
+- **Regra de negócio fica no backend.** O frontend só exibe o que a API devolve
+  pronto (totais, situação, limites, mês padrão); validações são impostas pela
+  API, mesmo que a tela as espelhe para não oferecer opção inválida.
 - **Sinal:** receita (`income`) é gravada positiva; despesa (`expense`)
   negativa. Saldo = soma direta dos valores.
 - **R1:** só transações `confirmed` com data **até hoje** contam no saldo e nos
@@ -79,7 +84,13 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   `date.today()`/`utcnow()` (o container roda em UTC). No frontend use
   `shared/utils/date.ts` (`todayLocal`, `currentMonthLocal`), nunca
   `toISOString()`.
-- **Mês** nos indicadores vem como `AAAA-MM` e é validado (`_resolve_month`).
+- **Mês** nos indicadores e orçamentos vem como `AAAA-MM` e é validado
+  (`_resolve_month`); sem mês = mês atual em São Paulo.
+- **Orçamento** é por categoria **de despesa** + mês (único por mês).
+  Gasto = despesas `confirmed` da categoria no mês, sem transferências.
+  Situação (`budget_service.budget_status`): `exceeded` se gasto > limite,
+  `attention` a partir de 70% do limite, senão `ok`. `GET /budgets/summary`
+  devolve `{month, items, totals}` já calculado.
 - **Excluir conta:** com transações → **arquivada** (`accounts.archived_at`):
   some das listas, não recebe lançamentos/transferências novos, mas o histórico
   e as transferências ficam intactos e o que já está nela pode ser editado.
@@ -89,9 +100,11 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   (`category_id = NULL`) e os orçamentos da categoria são apagados.
 - **Nunca** usar `cascade="all, delete-orphan"` de conta/categoria para
   transações: exclusão nunca pode apagar histórico financeiro.
-- A API serializa `Decimal` como **string** (`"1115.45"`): no frontend sempre
-  `Number(...)` antes de somar ou formatar (tipo `Money` em
-  `features/dashboard/types/dashboard.types.ts`).
+- A API serializa `Decimal` como **string** (`"1115.45"`). No frontend, formate
+  a string direto com `formatBRL` (`shared/utils/money.ts`), sem `Number()`,
+  e envie valores digitados como string. Telas antigas ainda usam `Number(...)`
+  (tipo `Money` em `features/dashboard/types/dashboard.types.ts`) e devem migrar
+  quando forem mexidas.
 
 ## Banco e migrações
 
@@ -159,7 +172,9 @@ Prioridade aproximada; remova o item quando for corrigido.
    duplicado concorrente viram 500. `status`, tipo de conta e de categoria não
    são validados (frontend usa `bank`/`credit_card`; constantes dizem
    `checking`/`credit`).
-3. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
+3. R1 só é aplicada por inteiro no saldo das contas: indicadores e gasto do
+   orçamento contam `confirmed` do mês **inclusive com data futura**. Falta
+   decidir/aplicar o "até hoje" lá também.
 4. Indicadores carregam todas as transações do usuário em memória (N+1 na
    categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
 5. Não há tela para ver ou desarquivar contas arquivadas.
