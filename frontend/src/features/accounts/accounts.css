@@ -1,0 +1,206 @@
+/* ============================= */
+/* CONTAS                        */
+/* ============================= */
+
+.accounts-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.accounts-hint {
+  display: block;
+  color: #64748b;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+
+.accounts-alert,
+.accounts-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.accounts-alert {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.accounts-notice {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.is-negative {
+  color: #b91c1c !important;
+}
+
+/* Saldo total em destaque */
+.accounts-total {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.accounts-total > span:first-child {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.accounts-total strong {
+  font-size: 30px;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lista + formulário */
+.accounts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.account-list h3,
+.account-form h3 {
+  margin: 0 0 8px;
+}
+
+.account-list ul,
+.archived-accounts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.account-item:last-child {
+  border-bottom: none;
+}
+
+.account-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  font-size: 20px;
+}
+
+.account-info {
+  min-width: 0;
+}
+
+.account-item-name {
+  display: block;
+  font-weight: 500;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.account-info .accounts-hint {
+  margin: 0;
+}
+
+.account-balance {
+  color: #0f172a;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-item-actions {
+  display: flex;
+  gap: 14px;
+}
+
+.account-item.is-archived .account-item-name,
+.account-item.is-archived .account-balance {
+  color: #64748b;
+}
+
+/* Botões em forma de link (mesmo visual de Categorias) */
+.account-item-actions .link-action,
+.account-item-actions .link-danger {
+  border: none;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.account-item-actions .link-action {
+  color: #4f46e5;
+}
+
+.account-item-actions .link-danger {
+  color: #b91c1c;
+}
+
+.account-item-actions button:hover {
+  text-decoration: underline;
+}
+
+/* Formulário */
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.account-form .button-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Arquivadas (recolhidas) */
+.archived-accounts summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #334155;
+}
+
+.archived-count {
+  margin-left: 6px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+}
+
+.archived-accounts[open] summary {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 899px) {
+  .accounts-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Ações vão para a linha de baixo, abaixo do nome */
+  .account-item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon info balance"
+      "icon actions actions";
+    row-gap: 2px;
+  }
+
+  .account-icon { grid-area: icon; }
+  .account-info { grid-area: info; }
+  .account-balance { grid-area: balance; }
+  .account-item-actions { grid-area: actions; }
+}

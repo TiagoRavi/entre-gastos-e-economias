@@ -21,8 +21,13 @@ export function isNegative(value: DecimalString): boolean {
 // "1.234,56" → "1234.56"; "1234,5" → "1234.5"; "1.234" (milhar) → "1234".
 // Só conversão de texto (sem float). Devolve null se não for um número
 // com até 2 casas decimais; quem valida a regra (zero, limite) é a API.
-export function parseBRLInput(text: string): DecimalString | null {
+export function parseBRLInput(text: string, allowNegative = false): DecimalString | null {
   let s = text.trim().replace(/^R\$\s*/, "").replace(/\s/g, "")
+  // "-1.234,56" (ex.: saldo inicial de cartão): trata o sinal à parte
+  if (allowNegative && /^-/.test(s)) {
+    const rest = parseBRLInput(s.slice(1))
+    return rest === null ? null : `-${rest}`
+  }
   if (!s) return null
 
   if (s.includes(",")) {

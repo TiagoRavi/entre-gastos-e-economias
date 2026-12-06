@@ -1,118 +1,122 @@
 import { useEffect, useState } from "react"
 import { api } from "../../../api/client"
+import { apiErrorMessage } from "../../../shared/utils/apiError"
+import { formatBRL, isNegative } from "../../../shared/utils/money"
+import AccountEditModal from "../components/AccountEditModal"
 import AccountForm from "../components/AccountForm"
 import AccountList from "../components/AccountList"
+import ArchivedAccounts from "../components/ArchivedAccounts"
 import MonthlyMovementChart from "../components/MonthlyMovementChart"
+import { useAccounts } from "../hooks/useAccounts"
+import type { Account } from "../types"
+import "../accounts.css"
 
-export interface Account {
-  id: number
-  name: string
-  type: string
-  initial_balance: number | string
-  balance: number | string
-}
-
-const fetchAccounts = async (): Promise<Account[]> => {
-  const response = await api.get("/accounts/")
+const fetchArchived = async (): Promise<Account[]> => {
+  const response = await api.get("/accounts/archived")
   return response.data
 }
 
 export default function Accounts() {
+  // Contas ativas e total vêm prontos da API.
+  const { accounts, totalBalance, loading, error, refresh } = useAccounts()
+  const [archived, setArchived] = useState<Account[]>([])
+  const [editing, setEditing] = useState<Account | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const [accounts, setAccounts] = useState<Account[]>([])
-
-  const loadAccounts = async () => {
-
-    try {
-
-      setAccounts(await fetchAccounts())
-
-    } catch (error) {
-
-      console.error("Erro ao carregar contas", error)
-
-    }
-
-  }
-
-  // Carga inicial: o estado é aplicado no callback da promise, não
-  // de forma síncrona dentro do efeito (regra do React Compiler).
   useEffect(() => {
-    fetchAccounts()
-      .then(setAccounts)
-      .catch((error) => console.error("Erro ao carregar contas", error))
+    fetchArchived()
+      .then(setArchived)
+      .catch((err) => console.error("Erro ao carregar contas arquivadas", err))
   }, [])
 
-  const createAccount = async (data: {
-    name: string
-    type: string
-    initial_balance: number
-  }) => {
-
+  const reloadAll = async () => {
+    await refresh()
     try {
-
-      await api.post("/accounts/", data)
-
-      await loadAccounts()
-
-    } catch (error) {
-
-      console.error("Erro ao criar conta", error)
-
+      setArchived(await fetchArchived())
+    } catch (err) {
+      console.error("Erro ao carregar contas arquivadas", err)
     }
-
   }
 
-  const deleteAccount = async (id: number) => {
+  const deleteAccount = async (account: Account) => {
+    const ok = confirm(
+      `Excluir a conta "${account.name}"?\n\n` +
+      "Se ela tiver transações, será ARQUIVADA: some da lista, mas o histórico fica " +
+      "e dá para reativar depois. Se não tiver, é apagada de vez."
+    )
+    if (!ok) return
 
-    if (!confirm("Excluir esta conta? Se ela tiver transações, será arquivada: some da lista, mas o histórico é mantido.")) return
-
+    setNotice(null)
+    setActionError(null)
     try {
-
-      await api.delete(`/accounts/${id}`)
-
-      await loadAccounts()
-
-    } catch (error) {
-
-      console.error("Erro ao deletar conta", error)
-
+      const res = await api.delete(`/accounts/${account.id}`)
+      setNotice(
+        res.data?.result === "archived"
+          ? `"${account.name}" foi arquivada (tinha transações). Está em "Contas arquivadas".`
+          : `"${account.name}" foi excluída.`
+      )
+      await reloadAll()
+    } catch (err) {
+      setActionError(apiErrorMessage(err, "Não foi possível excluir a conta."))
     }
-
   }
 
-  // Saldo atual (R1: inicial + confirmadas até hoje), calculado pela API.
-  const totalBalance = accounts.reduce(
-    (acc, account) => acc + Number(account.balance || 0),
-    0
-  )
+  const unarchive = async (account: Account) => {
+    setNotice(null)
+    setActionError(null)
+    try {
+      await api.post(`/accounts/${account.id}/unarchive`)
+      setNotice(`"${account.name}" foi reativada.`)
+      await reloadAll()
+    } catch (err) {
+      setActionError(apiErrorMessage(err, "Não foi possível reativar a conta."))
+    }
+  }
 
-      return (
-
+  return (
     <div className="accounts-page">
+      <header>
+        <h1 style={{ margin: 0 }}>Contas</h1>
+        <p className="accounts-hint" style={{ fontSize: 14 }}>
+          Saldos atuais: saldo inicial mais as transações confirmadas até hoje.
+        </p>
+      </header>
 
-      <h1 className="page-title">
-        Contas
-      </h1>
+      <section className="card accounts-total" aria-label="Saldo total">
+        <span>Saldo total</span>
+        <strong className={totalBalance && isNegative(totalBalance) ? "is-negative" : undefined}>
+          {totalBalance !== null ? formatBRL(totalBalance) : "—"}
+        </strong>
+        <span className="accounts-hint">
+          {accounts.length} {accounts.length === 1 ? "conta ativa" : "contas ativas"}
+        </span>
+      </section>
 
-      <div className="accounts-top-grid">
+      {error && <p className="accounts-alert" role="alert">Não foi possível carregar as contas.</p>}
+      {actionError && <p className="accounts-alert" role="alert">{actionError}</p>}
+      {notice && <p className="accounts-notice" role="status">{notice}</p>}
 
-        <AccountList
-          accounts={accounts}
-          deleteAccount={deleteAccount}
-          totalBalance={totalBalance}
+      <div className="accounts-layout">
+        <AccountList accounts={accounts} loading={loading} onEdit={setEditing} onDelete={deleteAccount} />
+        <AccountForm onCreated={reloadAll} />
+      </div>
+
+      <MonthlyMovementChart />
+
+      <ArchivedAccounts accounts={archived} onUnarchive={unarchive} />
+
+      {editing && (
+        <AccountEditModal
+          key={editing.id}
+          account={editing}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null)
+            await reloadAll()
+          }}
         />
-
-        <MonthlyMovementChart />
-
-      </div>
-
-      <div style={{ marginTop: 20 }}>
-        <AccountForm createAccount={createAccount} />
-      </div>
-
+      )}
     </div>
-
   )
-
 }

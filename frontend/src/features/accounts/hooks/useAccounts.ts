@@ -1,47 +1,48 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { api } from "../../../api/client"
+import type { DecimalString } from "../../../shared/utils/money"
+import type { Account } from "../types"
 
-interface Account {
-  id: number
-  name: string
-  type: string
-  initial_balance: number | string
-  balance: number | string
+type Summary = { accounts: Account[]; total_balance: DecimalString }
+
+// Contas ativas e o total, ambos calculados pela API.
+const fetchSummary = async (): Promise<Summary> => {
+  const response = await api.get("/accounts/summary")
+  return response.data
 }
 
 export const useAccounts = () => {
-
-  const [accounts, setAccounts] = useState<Account[]>([])
+  const [summary, setSummary] = useState<Summary | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
 
-  const fetchAccounts = async () => {
-
-    try {
-
-      const response = await api.get("/accounts/")
-
-      setAccounts(response.data)
-
-    } catch (error) {
-
-      console.error("Erro ao buscar contas", error)
-
-    } finally {
-
-      setLoading(false)
-
-    }
-
-  }
-
+  // Carga inicial: o estado é aplicado no callback da promise, não
+  // de forma síncrona dentro do efeito (regra do React Compiler).
   useEffect(() => {
-    fetchAccounts()
+    fetchSummary()
+      .then(setSummary)
+      .catch((err) => {
+        console.error("Erro ao buscar contas", err)
+        setError(true)
+      })
+      .finally(() => setLoading(false))
+  }, [])
+
+  const refresh = useCallback(async () => {
+    try {
+      setSummary(await fetchSummary())
+      setError(false)
+    } catch (err) {
+      console.error("Erro ao buscar contas", err)
+      setError(true)
+    }
   }, [])
 
   return {
-    accounts,
+    accounts: summary?.accounts ?? [],
+    totalBalance: summary?.total_balance ?? null,
     loading,
-    refresh: fetchAccounts,
+    error,
+    refresh
   }
-
 }

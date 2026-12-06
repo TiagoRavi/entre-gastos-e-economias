@@ -1,15 +1,10 @@
 import { useAccounts } from "../../accounts/hooks/useAccounts"
+import { formatBRL } from "../../../shared/utils/money"
 
 export default function AccountsDashboardCard() {
 
-  const { accounts, loading } = useAccounts()
-
-  // A API manda Decimal como string: converter antes de formatar.
-  const formatCurrency = (value?: number | string) =>
-    Number(value ?? 0).toLocaleString("pt-BR", {
-      style: "currency",
-      currency: "BRL"
-    })
+  // Saldos e total vêm prontos da API (sem somar em float aqui).
+  const { accounts, totalBalance, loading } = useAccounts()
 
   if (loading) {
     return (
@@ -18,11 +13,6 @@ export default function AccountsDashboardCard() {
       </div>
     )
   }
-
-  const total = accounts.reduce(
-    (acc, account) => acc + Number(account.balance),
-    0
-  )
 
   return (
     <div className="card">
@@ -52,7 +42,7 @@ export default function AccountsDashboardCard() {
             </span>
 
             <strong style={balance}>
-              {formatCurrency(account.balance)}
+              {formatBRL(account.balance)}
             </strong>
 
           </div>
@@ -66,7 +56,7 @@ export default function AccountsDashboardCard() {
         <span>Total</span>
 
         <span style={totalValue}>
-          {formatCurrency(total)}
+          {totalBalance !== null ? formatBRL(totalBalance) : "—"}
         </span>
 
       </div>

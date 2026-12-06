@@ -4,7 +4,7 @@ import { apiErrorMessage } from "../../../shared/utils/apiError"
 import { todayLocal } from "../../../shared/utils/date"
 import { parseBRLInput, toBRLInput } from "../../../shared/utils/money"
 import type { Account, Category, Transaction, TransactionType } from "../types"
-import { useEscapeKey } from "./useEscapeKey"
+import { useEscapeKey } from "../../../shared/hooks/useEscapeKey"
 
 interface Props {
   accounts: Account[]
