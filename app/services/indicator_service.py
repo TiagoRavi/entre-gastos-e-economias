@@ -160,8 +160,9 @@ def _build_income_by_category(transactions):
         {
             "category_name": category_name,
             "total": amount,
+            # percentual com 2 casas (ex.: 33.33)
             "percentage": (
-                amount / total * Decimal("100")
+                (amount / total * Decimal("100")).quantize(Decimal("0.01"))
                 if total > Decimal("0.00")
                 else Decimal("0.00")
             ),

@@ -55,7 +55,7 @@ def calculate_top_incomes(transactions, limit: int = 5):
             "category_name": category_name,
             "total": amount,
             "percentage": (
-                (amount / total) * Decimal("100")
+                ((amount / total) * Decimal("100")).quantize(Decimal("0.01"))
                 if total > Decimal("0.00")
                 else Decimal("0.00")
             ),

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -15,6 +16,21 @@ from app.services.indicator_service import (
     get_income_by_category_indicator,
 )
 
+def _decimais_como_texto(valor):
+    """Decimal vira string ("1234.50"), como no resto da API.
+
+    Estas rotas não têm response_model, e sem isso o FastAPI converteria
+    Decimal em número JSON (float no navegador). Regra: dinheiro nunca é float.
+    """
+    if isinstance(valor, Decimal):
+        return format(valor, "f")
+    if isinstance(valor, dict):
+        return {k: _decimais_como_texto(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_decimais_como_texto(v) for v in valor]
+    return valor
+
+
 router = APIRouter(
     prefix="/indicators",
     tags=["Indicators"]
@@ -27,11 +43,11 @@ def get_balance(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_balance_indicator(
+    return _decimais_como_texto(get_balance_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
 
 
 @router.get("/expenses-by-category")
@@ -40,11 +56,11 @@ def get_expenses_by_category(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_expense_indicator(
+    return _decimais_como_texto(get_expense_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
 
 
 @router.get("/savings-rate")
@@ -53,11 +69,11 @@ def get_savings_rate(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_savings_indicator(
+    return _decimais_como_texto(get_savings_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
 
 
 @router.get("/projection")
@@ -66,11 +82,11 @@ def get_projection(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_projection_indicator(
+    return _decimais_como_texto(get_projection_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
 
 
 @router.get("/monthly-cashflow")
@@ -79,11 +95,11 @@ def monthly_cashflow(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_monthly_cashflow_indicator(
+    return _decimais_como_texto(get_monthly_cashflow_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
 
 
 @router.get("/top-expenses")
@@ -92,11 +108,11 @@ def top_expenses(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_top_expenses_indicator(
+    return _decimais_como_texto(get_top_expenses_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
 
 
 @router.get("/top-incomes")
@@ -105,11 +121,11 @@ def top_incomes(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_top_incomes_indicator(
+    return _decimais_como_texto(get_top_incomes_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
 
 
 @router.get("/income-by-category")
@@ -118,8 +134,8 @@ def income_by_category(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
-    return get_income_by_category_indicator(
+    return _decimais_como_texto(get_income_by_category_indicator(
         db,
         current_user.id,
         month=month
-    )
+    ))
