@@ -2,7 +2,7 @@
 
 App de finanças pessoais (multiusuário): contas, transações, transferências,
 categorias, orçamentos mensais, dashboard de indicadores e um assistente
-financeiro via webhook n8n. Código, comentários, commits e mensagens ao
+financeiro com a API da OpenAI. Código, comentários, commits e mensagens ao
 usuário em **português**.
 
 ## Stack
@@ -113,13 +113,15 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
 
 ## Segurança e privacidade
 
-- **Assistente (n8n):** só saem do sistema a pergunta e o resumo de
-  `assistant_service.build_financial_context` (totais do dashboard e saldo
-  atual das contas ativas). Nunca enviar `user_id`, e-mail ou transações
-  individuais sem perguntar. Erros do n8n viram 502/503 com mensagem para o
-  usuário; corpo e URL do webhook não vão ao navegador nem ao log. Webhook em
-  `N8N_FINANCE_ASSISTANT_WEBHOOK`; nos testes o n8n é simulado
-  (`tests/test_assistente.py`).
+- **Assistente (OpenAI, `/chat/completions` via httpx, sem SDK):** só saem do
+  sistema a pergunta e o resumo de `assistant_service.build_financial_context`
+  (totais do dashboard e saldo atual das contas ativas). Nunca enviar
+  `user_id`, e-mail ou transações individuais sem perguntar. Erros da OpenAI
+  viram 502/503 com mensagem para o usuário; corpo da resposta e chave não vão
+  ao navegador nem ao log. Config: `OPENAI_API_KEY` (sem ela → 503),
+  `OPENAI_MODEL` (padrão `gpt-4o-mini`), `OPENAI_BASE_URL`,
+  `OPENAI_TIMEOUT_SECONDS`. Nos testes a OpenAI é simulada
+  (`tests/test_assistente.py`): nenhum teste pode chamar a API de verdade.
 - Nunca ler, exibir ou commitar `.env`, `backups/`, `*.sql` nem
   `projeto/lote*.txt` (dumps/contexto com dados reais). O `.dockerignore` já os
   exclui do build.
@@ -156,5 +158,5 @@ Prioridade aproximada; remova o item quando for corrigido.
 6. Código morto: `services/report_service.py`, `get_db_session()`,
    componentes `TransactionModal`/`TransactionItem`.
    A URL da API está fixa em `frontend/src/api/client.ts`.
-7. Assistente sem limite de chamadas por usuário (cada pergunta pode custar
-   uma chamada de LLM no n8n).
+7. Assistente sem limite de chamadas por usuário (cada pergunta custa uma
+   chamada paga à OpenAI) e sem histórico: cada pergunta é respondida isolada.
