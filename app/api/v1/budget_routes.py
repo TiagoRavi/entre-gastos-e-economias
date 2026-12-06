@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, get_current_user
@@ -57,13 +59,15 @@ def create_budget(
     response_model=list[BudgetResponse]
 )
 def list_budgets(
+    month: Optional[str] = Query(None, description="AAAA-MM; padrão: mês atual"),
     db: Session = Depends(get_db),
     current_user: UserResponse = Depends(get_current_user)
 ):
 
     return list_user_budgets(
         db=db,
-        user_id=current_user.id
+        user_id=current_user.id,
+        month=month
     )
 
 
@@ -73,16 +77,18 @@ def list_budgets(
 
 @router.get(
     "/summary",
-    response_model=list[BudgetSummary]
+    response_model=BudgetSummary
 )
 def budget_summary(
+    month: Optional[str] = Query(None, description="AAAA-MM; padrão: mês atual"),
     db: Session = Depends(get_db),
     current_user: UserResponse = Depends(get_current_user)
 ):
 
     return get_user_budget_summary(
         db=db,
-        user_id=current_user.id
+        user_id=current_user.id,
+        month=month
     )
 
 

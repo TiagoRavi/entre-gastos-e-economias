@@ -39,11 +39,19 @@ def create_budget(
 def get_budgets_by_user(
     db: Session,
     user_id: int,
+    month: int,
+    year: int,
 ):
     return (
         db.query(Budget)
         .options(joinedload(Budget.category))
-        .filter(Budget.user_id == user_id)
+        .filter(
+            Budget.user_id == user_id,
+            Budget.month == month,
+            Budget.year == year,
+        )
+        .join(Category, Category.id == Budget.category_id)
+        .order_by(Category.name)
         .all()
     )
 
@@ -99,75 +107,49 @@ def delete_budget(
 
 
 # =========================
-# BUDGET SUMMARY (DASHBOARD)
+# GASTO POR ORÇAMENTO NO MÊS
 # =========================
 
-def get_budget_summary_by_user(
+def get_budget_spending(
     db: Session,
     user_id: int,
+    month: int,
+    year: int,
 ):
-    results = (
+    """Uma linha por orçamento do mês: limite e gasto da categoria.
+
+    Gasto = despesas confirmadas da categoria no mês, sem transferências.
+    """
+    spent = func.coalesce(
+        func.sum(func.abs(Transaction.amount)),
+        Decimal("0.00"),
+    ).label("spent")
+
+    return (
         db.query(
+            Budget.id.label("budget_id"),
             Category.id.label("category_id"),
             Category.name.label("category_name"),
             Budget.monthly_limit,
-            func.coalesce(
-                func.sum(func.abs(Transaction.amount)),
-                Decimal("0.00"),
-            ).label("spent"),
+            spent,
         )
-        .join(
-            Category,
-            Category.id == Budget.category_id,
-        )
+        .join(Category, Category.id == Budget.category_id)
         .outerjoin(
             Transaction,
             (Transaction.category_id == Category.id)
             & (Transaction.user_id == user_id)
             & (Transaction.type == "expense")
             & (Transaction.status == "confirmed")
-            & (
-                func.extract("month", Transaction.date)
-                == Budget.month
-            )
-            & (
-                func.extract("year", Transaction.date)
-                == Budget.year
-            ),
+            & (Transaction.transfer_id.is_(None))
+            & (func.extract("month", Transaction.date) == month)
+            & (func.extract("year", Transaction.date) == year),
         )
-        .filter(Budget.user_id == user_id)
-        .group_by(
-            Category.id,
-            Category.name,
-            Budget.month,
-            Budget.year,
-            Budget.monthly_limit,
+        .filter(
+            Budget.user_id == user_id,
+            Budget.month == month,
+            Budget.year == year,
         )
+        .group_by(Budget.id, Category.id, Category.name, Budget.monthly_limit)
+        .order_by(Category.name)
         .all()
     )
-
-    summaries = []
-
-    for r in results:
-        spent = r.spent or Decimal("0.00")
-        remaining = r.monthly_limit - spent
-
-        percentage = Decimal("0.00")
-
-        if r.monthly_limit > Decimal("0.00"):
-            percentage = (
-                spent
-                / r.monthly_limit
-                * Decimal("100")
-            )
-
-        summaries.append({
-            "category_id": r.category_id,
-            "category_name": r.category_name,
-            "monthly_limit": r.monthly_limit,
-            "spent": spent,
-            "remaining": remaining,
-            "percentage": percentage,
-        })
-
-    return summaries

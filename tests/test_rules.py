@@ -238,7 +238,7 @@ def test_orcamento_gasto_so_confirmadas(client, alice):
                           "month": HOJE.month, "year": HOJE.year})
     assert r.status_code == 201, r.text
     resumo = client.get(f"{API}/budgets/summary", headers=alice.headers).json()
-    assert abs(dec(resumo[0]["spent"])) == Decimal("30.00")
+    assert dec(resumo["items"][0]["spent"]) == Decimal("30.00")
 
 
 # ---------- R1: saldo atual (casos que já devem valer) ----------

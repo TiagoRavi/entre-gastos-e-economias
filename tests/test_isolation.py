@@ -129,7 +129,8 @@ def test_nao_exclui_orcamento_alheio(client, alice, bob, world):
     budget_id = r.json()["id"]
     r = client.delete(f"{API}/budgets/{budget_id}", headers=bob.headers)
     assert r.status_code in DENIED
-    assert len(client.get(f"{API}/budgets/", headers=alice.headers).json()) == 1
+    r = client.get(f"{API}/budgets/", headers=alice.headers, params={"month": "2026-12"})
+    assert len(r.json()) == 1
 
 
 def test_indicadores_nao_misturam_usuarios(client, alice, bob, world):

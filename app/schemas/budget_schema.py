@@ -1,8 +1,9 @@
 # app/schemas/budget_schema.py
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 
 # =========================
@@ -12,16 +13,16 @@ from decimal import Decimal
 class BudgetCreate(BaseModel):
 
     category_id: int
-    monthly_limit: Decimal
-    month: int
-    year: int
+    monthly_limit: Decimal = Field(max_digits=12, decimal_places=2)
+    month: int = Field(ge=1, le=12)
+    year: int = Field(ge=2000, le=2100)
 
     @field_validator("monthly_limit")
     @classmethod
     def validate_limit(cls, value: Decimal):
 
         if value <= 0:
-            raise ValueError("monthly_limit must be greater than 0")
+            raise ValueError("O limite mensal deve ser maior que zero")
 
         return value
 
@@ -36,6 +37,8 @@ class BudgetResponse(BaseModel):
     category_id: int
     category_name: str
     monthly_limit: Decimal
+    month: int
+    year: int
     created_at: datetime
 
     model_config = {
@@ -47,15 +50,32 @@ class BudgetResponse(BaseModel):
 # DASHBOARD / BUDGET STATUS
 # =========================
 
-class BudgetSummary(BaseModel):
+# Situação decidida pelo backend (ver budget_service.budget_status):
+# ok = dentro do limite, attention = perto do limite, exceeded = estourou.
+BudgetStatus = Literal["ok", "attention", "exceeded"]
 
+
+class BudgetSummaryItem(BaseModel):
+
+    budget_id: int
     category_id: int
     category_name: str
     monthly_limit: Decimal
     spent: Decimal
     remaining: Decimal
-    percentage: float
+    percentage: Decimal
+    status: BudgetStatus
 
-    model_config = {
-        "from_attributes": True
-    }
+
+class BudgetTotals(BaseModel):
+
+    monthly_limit: Decimal
+    spent: Decimal
+    remaining: Decimal
+
+
+class BudgetSummary(BaseModel):
+
+    month: str  # "AAAA-MM"
+    items: list[BudgetSummaryItem]
+    totals: BudgetTotals
