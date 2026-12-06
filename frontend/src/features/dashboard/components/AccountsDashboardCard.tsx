@@ -4,8 +4,9 @@ export default function AccountsDashboardCard() {
 
   const { accounts, loading } = useAccounts()
 
-  const formatCurrency = (value?: number) =>
-    (value ?? 0).toLocaleString("pt-BR", {
+  // A API manda Decimal como string: converter antes de formatar.
+  const formatCurrency = (value?: number | string) =>
+    Number(value ?? 0).toLocaleString("pt-BR", {
       style: "currency",
       currency: "BRL"
     })

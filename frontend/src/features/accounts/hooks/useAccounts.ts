@@ -5,8 +5,8 @@ interface Account {
   id: number
   name: string
   type: string
-  initial_balance: number
-  balance: number
+  initial_balance: number | string
+  balance: number | string
 }
 
 export const useAccounts = () => {
