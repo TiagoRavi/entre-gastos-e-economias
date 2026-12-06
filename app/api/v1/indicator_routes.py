@@ -40,26 +40,34 @@ router = APIRouter(
 @router.get("/balance")
 def get_balance(
     month: Optional[str] = Query(None),
+    start_month: Optional[str] = Query(None),
+    end_month: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
     return _decimais_como_texto(get_balance_indicator(
         db,
         current_user.id,
-        month=month
+        month=month,
+        start_month=start_month,
+        end_month=end_month,
     ))
 
 
 @router.get("/expenses-by-category")
 def get_expenses_by_category(
     month: Optional[str] = Query(None),
+    start_month: Optional[str] = Query(None),
+    end_month: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
     return _decimais_como_texto(get_expense_indicator(
         db,
         current_user.id,
-        month=month
+        month=month,
+        start_month=start_month,
+        end_month=end_month,
     ))
 
 
@@ -131,11 +139,15 @@ def top_incomes(
 @router.get("/income-by-category")
 def income_by_category(
     month: Optional[str] = Query(None),
+    start_month: Optional[str] = Query(None),
+    end_month: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user)
 ):
     return _decimais_como_texto(get_income_by_category_indicator(
         db,
         current_user.id,
-        month=month
+        month=month,
+        start_month=start_month,
+        end_month=end_month,
     ))

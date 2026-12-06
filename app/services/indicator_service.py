@@ -42,6 +42,52 @@ def _resolve_month(month: str | None = None) -> tuple[int, int, str]:
     return year, m, f"{year}-{m:02d}"
 
 
+def _resolve_period(
+    month: str | None = None,
+    start_month: str | None = None,
+    end_month: str | None = None,
+) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Período pedido, como ((ano, mês) inicial, (ano, mês) final).
+
+    Ou um mês só (month, ou o atual), ou um intervalo de meses
+    (start_month e end_month, os dois inclusive).
+    """
+    if start_month is None and end_month is None:
+        year, m, _ = _resolve_month(month)
+        return (year, m), (year, m)
+
+    if start_month is None or end_month is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Informe o mês inicial e o mês final do intervalo.",
+        )
+
+    if month:
+        raise HTTPException(
+            status_code=422,
+            detail="Use month ou o intervalo (start_month e end_month), não os dois.",
+        )
+
+    start_year, start_m, _ = _resolve_month(start_month)
+    end_year, end_m, _ = _resolve_month(end_month)
+
+    if (start_year, start_m) > (end_year, end_m):
+        raise HTTPException(
+            status_code=422,
+            detail="O mês inicial deve ser anterior ou igual ao final.",
+        )
+
+    return (start_year, start_m), (end_year, end_m)
+
+
+def _period_keys(start: tuple[int, int], end: tuple[int, int]) -> dict:
+    return {
+        "month": f"{end[0]}-{end[1]:02d}",
+        "start_month": f"{start[0]}-{start[1]:02d}",
+        "end_month": f"{end[0]}-{end[1]:02d}",
+    }
+
+
 def _normalize_status(value) -> str:
     if value is None:
         return ""
@@ -88,6 +134,24 @@ def _load_monthly_transactions(
         for t in transactions
         if t.date.year == year and t.date.month == m
     ]
+
+
+def _split_period(
+    db: Session,
+    user_id: int,
+    month: str | None,
+    start_month: str | None,
+    end_month: str | None,
+):
+    """(transações do período, todas as transações, chaves do período)."""
+    start, end = _resolve_period(month, start_month, end_month)
+    all_transactions = _load_all_transactions(db, user_id)
+    period_transactions = [
+        t
+        for t in all_transactions
+        if start <= (t.date.year, t.date.month) <= end
+    ]
+    return period_transactions, all_transactions, _period_keys(start, end)
 
 
 def _build_summary(transactions):
@@ -184,23 +248,17 @@ def get_balance_indicator(
     db: Session,
     user_id: int,
     month: str | None = None,
+    start_month: str | None = None,
+    end_month: str | None = None,
 ):
-    monthly_transactions = _load_monthly_transactions(
-        db,
-        user_id,
-        month,
+    # "monthly" = o período pedido (um mês ou um intervalo de meses)
+    period, all_transactions, keys = _split_period(
+        db, user_id, month, start_month, end_month
     )
-
-    all_transactions = _load_all_transactions(
-        db,
-        user_id,
-    )
-
-    _, _, ref_month = _resolve_month(month)
 
     return {
-        "month": ref_month,
-        "monthly": _build_summary(monthly_transactions),
+        **keys,
+        "monthly": _build_summary(period),
         "accumulated": _build_summary(all_transactions),
     }
 
@@ -209,28 +267,18 @@ def get_expense_indicator(
     db: Session,
     user_id: int,
     month: str | None = None,
+    start_month: str | None = None,
+    end_month: str | None = None,
 ):
-    monthly_transactions = _load_monthly_transactions(
-        db,
-        user_id,
-        month,
+    # "monthly" = o período pedido (um mês ou um intervalo de meses)
+    period, all_transactions, keys = _split_period(
+        db, user_id, month, start_month, end_month
     )
-
-    all_transactions = _load_all_transactions(
-        db,
-        user_id,
-    )
-
-    _, _, ref_month = _resolve_month(month)
 
     return {
-        "month": ref_month,
-        "monthly": calculate_expenses_by_category(
-            monthly_transactions
-        ),
-        "accumulated": calculate_expenses_by_category(
-            all_transactions
-        ),
+        **keys,
+        "monthly": calculate_expenses_by_category(period),
+        "accumulated": calculate_expenses_by_category(all_transactions),
     }
 
 
@@ -427,29 +475,20 @@ def get_income_by_category_indicator(
     db: Session,
     user_id: int,
     month: str | None = None,
+    start_month: str | None = None,
+    end_month: str | None = None,
 ):
-    monthly_transactions = _load_monthly_transactions(
-        db,
-        user_id,
-        month,
+    # "monthly" = o período pedido (um mês ou um intervalo de meses)
+    period, all_transactions, keys = _split_period(
+        db, user_id, month, start_month, end_month
     )
-
-    all_transactions = _load_all_transactions(
-        db,
-        user_id,
-    )
-
-    _, _, ref_month = _resolve_month(month)
 
     return {
-        "month": ref_month,
-        "monthly": _build_income_by_category(
-            monthly_transactions
-        ),
-        "accumulated": _build_income_by_category(
-            all_transactions
-        ),
+        **keys,
+        "monthly": _build_income_by_category(period),
+        "accumulated": _build_income_by_category(all_transactions),
     }
+
 
 def get_category_breakdown(
     db: Session,
