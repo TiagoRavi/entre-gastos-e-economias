@@ -76,17 +76,21 @@ export default function FinanceAssistantButton() {
         })
       })
 
-      const data = await response.json()
-      console.log("assistant response:", data)
+      const data = await response.json().catch(() => null)
 
-      const reply =
-        data?.reply ||
-        data?.message ||
-        data?.output ||
-        data?.debug?.text ||
-        data?.debug?.error ||
-        data?.debug?.response_text ||
-        "Recebi a resposta, mas veio vazia."
+      // Erros chegam como HTTP 4xx/5xx com "detail" (texto já pensado para o
+      // usuário); detalhes técnicos ficam só no servidor.
+      let reply: string
+      if (response.ok) {
+        reply = data?.reply || "O assistente não enviou resposta."
+      } else if (response.status === 422) {
+        reply = "A pergunta deve ter entre 1 e 2000 caracteres."
+      } else {
+        reply =
+          typeof data?.detail === "string"
+            ? data.detail
+            : "Não consegui falar com o assistente agora."
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -97,17 +101,14 @@ export default function FinanceAssistantButton() {
         }
       ])
     } catch (error) {
-      console.error("Erro completo:", error)
+      console.error("Erro ao conectar com o assistente", error)
 
       setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          text:
-            error instanceof Error
-              ? error.message
-              : "Erro ao conectar com o assistente."
+          text: "Erro ao conectar com o assistente."
         }
       ])
     } finally {
