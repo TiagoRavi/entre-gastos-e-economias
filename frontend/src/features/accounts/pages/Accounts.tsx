@@ -7,7 +7,8 @@ export interface Account {
   id: number
   name: string
   type: string
-  initial_balance: number
+  initial_balance: number | string
+  balance: number | string
 }
 
 export default function Accounts() {
@@ -72,8 +73,9 @@ export default function Accounts() {
 
   }
 
+  // Saldo atual (R1: inicial + confirmadas até hoje), calculado pela API.
   const totalBalance = accounts.reduce(
-    (acc, account) => acc + Number(account.initial_balance || 0),
+    (acc, account) => acc + Number(account.balance || 0),
     0
   )
 

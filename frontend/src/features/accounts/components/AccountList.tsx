@@ -2,7 +2,8 @@ interface Account {
   id: number
   name: string
   type: string
-  initial_balance: number
+  initial_balance: number | string
+  balance: number | string
 }
 
 interface Props {
@@ -13,11 +14,13 @@ interface Props {
 
 export default function AccountList({
   accounts,
-  deleteAccount
+  deleteAccount,
+  totalBalance
 }: Props) {
 
-  const formatCurrency = (value: number) =>
-    value.toLocaleString("pt-BR", {
+  // A API manda valores Decimal como string: converter antes de formatar.
+  const formatCurrency = (value: number | string) =>
+    Number(value ?? 0).toLocaleString("pt-BR", {
       style: "currency",
       currency: "BRL"
     })
@@ -28,11 +31,6 @@ export default function AccountList({
     credit_card: "Cartão de Crédito",
     savings: "Poupança"
   }
-
-  const totalBalance = accounts.reduce(
-    (acc, account) => acc + account.initial_balance,
-    0
-  )
 
   return (
 
@@ -64,7 +62,7 @@ export default function AccountList({
           <div className="account-actions">
 
             <span className="balance">
-              {formatCurrency(account.initial_balance)}
+              {formatCurrency(account.balance)}
             </span>
 
             <button
