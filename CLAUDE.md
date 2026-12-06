@@ -41,8 +41,8 @@ Mudou código do backend e quer ver no app? `docker compose up -d --build api`
 (o entrypoint aplica migrations pendentes no banco real: faça backup antes).
 
 Não há lint nem formatter configurado no backend. No frontend, `npm run lint`
-deve terminar com 0 erros e `npm run build` deve passar (3 avisos de
-dependência de hooks são intencionais). Não há testes automatizados de frontend.
+deve terminar com 0 erros e `npm run build` deve passar (1 aviso de
+dependência de hook, no AuthContext, é conhecido). Não há testes automatizados de frontend.
 
 ## CI
 
