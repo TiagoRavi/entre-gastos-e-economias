@@ -104,6 +104,11 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   filtrar `archived_at IS NULL`.
 - **Excluir categoria:** as transações ficam "Sem categoria"
   (`category_id = NULL`) e os orçamentos da categoria são apagados.
+- **Categoria:** tipo só `income`/`expense`; nome sem espaços nas pontas,
+  1–100 caracteres e **único por usuário + tipo** (sem diferenciar
+  maiúsculas). Editar (`PUT /categories/{id}`) troca **só o nome**; o tipo não
+  muda porque afetaria transações e orçamentos. Unicidade é checada no
+  service (não há índice único no banco).
 - **Nunca** usar `cascade="all, delete-orphan"` de conta/categoria para
   transações: exclusão nunca pode apagar histórico financeiro.
 - A API serializa `Decimal` como **string** (`"1115.45"`). No frontend, formate
@@ -175,7 +180,7 @@ Prioridade aproximada; remova o item quando for corrigido.
    conta pendentes. Falta definir a regra da projeção (endpoint não usado pelo
    frontend, assim como `savings-rate`).
 2. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
-   duplicado concorrente viram 500. `status`, tipo de conta e de categoria não
+   duplicado concorrente viram 500. `status` e tipo de conta não
    são validados (frontend usa `bank`/`credit_card`; constantes dizem
    `checking`/`credit`).
 3. R1 só é aplicada por inteiro no saldo das contas: indicadores e gasto do
