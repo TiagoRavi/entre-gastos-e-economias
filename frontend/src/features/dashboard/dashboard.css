@@ -80,7 +80,7 @@
 
 .scope-switch {
   display: inline-grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: repeat(3, auto);
   gap: 4px;
   padding: 4px;
   border: 1px solid #e2e8f0;
@@ -103,6 +103,21 @@
 .scope-switch button.is-active {
   background: #4f46e5;
   color: white;
+}
+
+.range-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.range-label {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.period-selector .range-picker .month-nav span {
+  min-width: 64px;
 }
 
 /* Resumo */
@@ -267,7 +282,24 @@
 
   .scope-switch {
     width: 100%;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .scope-switch button {
+    padding: 0 6px;
+  }
+
+  .range-picker {
+    width: 100%;
+  }
+
+  .range-picker .month-nav {
+    flex: 1;
+    width: auto;
+  }
+
+  .period-selector .range-picker .month-nav span {
+    min-width: 0;
   }
 
   /* Resumo 2×2, compacto */

@@ -1,57 +1,97 @@
-import { monthName, shiftMonth } from "../../../shared/utils/months"
-import type { Scope } from "../types/dashboard.types"
+import { monthName, shiftMonth, shortMonth } from "../../../shared/utils/months"
+import type { MonthRange, PeriodMode } from "../types/dashboard.types"
 
 interface Props {
+  mode: PeriodMode
   month: string | null
-  scope: Scope
+  range: MonthRange | null
+  onModeChange: (mode: PeriodMode) => void
   onMonthChange: (month: string) => void
-  onScopeChange: (scope: Scope) => void
+  onRangeChange: (range: MonthRange) => void
 }
 
-// "Mês" mostra um mês; "Desde o início" mostra o acumulado que a API calcula.
-export default function PeriodSelector({ month, scope, onMonthChange, onScopeChange }: Props) {
+const MODES: { value: PeriodMode; label: string }[] = [
+  { value: "month", label: "Mês" },
+  { value: "range", label: "Intervalo" },
+  { value: "all", label: "Desde o início" }
+]
+
+interface StepperProps {
+  label: string
+  value: string | null
+  text: (key: string) => string
+  onChange: (key: string) => void
+  // Só impede escolher um intervalo invertido; quem valida é a API.
+  canGoBack?: boolean
+  canGoForward?: boolean
+}
+
+function MonthStepper({ label, value, text, onChange, canGoBack = true, canGoForward = true }: StepperProps) {
+  return (
+    <div className="month-nav" role="group" aria-label={label}>
+      <button
+        type="button"
+        onClick={() => value && onChange(shiftMonth(value, -1))}
+        disabled={!value || !canGoBack}
+        aria-label={`${label}: mês anterior`}
+      >
+        ‹
+      </button>
+      <span aria-live="polite">{value ? text(value) : "…"}</span>
+      <button
+        type="button"
+        onClick={() => value && onChange(shiftMonth(value, 1))}
+        disabled={!value || !canGoForward}
+        aria-label={`${label}: mês seguinte`}
+      >
+        ›
+      </button>
+    </div>
+  )
+}
+
+// "Mês": um mês. "Intervalo": de um mês a outro, inclusive.
+// "Desde o início": o acumulado que a API calcula.
+export default function PeriodSelector({ mode, month, range, onModeChange, onMonthChange, onRangeChange }: Props) {
   return (
     <div className="period-selector">
       <div className="scope-switch" role="radiogroup" aria-label="Período">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={scope === "monthly"}
-          className={scope === "monthly" ? "is-active" : ""}
-          onClick={() => onScopeChange("monthly")}
-        >
-          Mês
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={scope === "accumulated"}
-          className={scope === "accumulated" ? "is-active" : ""}
-          onClick={() => onScopeChange("accumulated")}
-        >
-          Desde o início
-        </button>
+        {MODES.map((m) => (
+          <button
+            key={m.value}
+            type="button"
+            role="radio"
+            aria-checked={mode === m.value}
+            className={mode === m.value ? "is-active" : ""}
+            onClick={() => onModeChange(m.value)}
+          >
+            {m.label}
+          </button>
+        ))}
       </div>
 
-      {scope === "monthly" && (
-        <div className="month-nav" role="group" aria-label="Mês">
-          <button
-            type="button"
-            onClick={() => month && onMonthChange(shiftMonth(month, -1))}
-            disabled={!month}
-            aria-label="Mês anterior"
-          >
-            ‹
-          </button>
-          <span aria-live="polite">{month ? monthName(month) : "…"}</span>
-          <button
-            type="button"
-            onClick={() => month && onMonthChange(shiftMonth(month, 1))}
-            disabled={!month}
-            aria-label="Mês seguinte"
-          >
-            ›
-          </button>
+      {mode === "month" && (
+        <MonthStepper label="Mês" value={month} text={monthName} onChange={onMonthChange} />
+      )}
+
+      {mode === "range" && (
+        <div className="range-picker">
+          <span className="range-label">De</span>
+          <MonthStepper
+            label="Mês inicial"
+            value={range?.start ?? null}
+            text={shortMonth}
+            canGoForward={!!range && range.start < range.end}
+            onChange={(start) => range && onRangeChange({ ...range, start })}
+          />
+          <span className="range-label">até</span>
+          <MonthStepper
+            label="Mês final"
+            value={range?.end ?? null}
+            text={shortMonth}
+            canGoBack={!!range && range.start < range.end}
+            onChange={(end) => range && onRangeChange({ ...range, end })}
+          />
         </div>
       )}
     </div>

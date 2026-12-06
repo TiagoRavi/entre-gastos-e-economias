@@ -2,16 +2,25 @@ import { api } from "../../../api/client"
 import type {
   CashflowItem,
   CategoryBreakdown,
+  MonthRange,
+  PeriodResponse,
   ScopedResponse,
   SummaryData
 } from "../types/dashboard.types"
 
-// Sem mês, a API usa o mês atual (no fuso de São Paulo).
-const params = (month?: string | null) => (month ? { month } : undefined)
+// Um mês ("AAAA-MM") ou um intervalo de meses; nada = mês atual
+// (a API decide, no fuso de São Paulo).
+export type Period = string | MonthRange | null | undefined
+
+const params = (period: Period) => {
+  if (!period) return undefined
+  if (typeof period === "string") return { month: period }
+  return { start_month: period.start, end_month: period.end }
+}
 
 export const dashboardService = {
-  async getBalance(month?: string | null): Promise<ScopedResponse<SummaryData>> {
-    const response = await api.get("/indicators/balance", { params: params(month) })
+  async getBalance(period?: Period): Promise<PeriodResponse<SummaryData>> {
+    const response = await api.get("/indicators/balance", { params: params(period) })
     return response.data
   },
 
@@ -21,13 +30,13 @@ export const dashboardService = {
     return response.data
   },
 
-  async getExpensesByCategory(month?: string | null): Promise<ScopedResponse<CategoryBreakdown>> {
-    const response = await api.get("/indicators/expenses-by-category", { params: params(month) })
+  async getExpensesByCategory(period?: Period): Promise<PeriodResponse<CategoryBreakdown>> {
+    const response = await api.get("/indicators/expenses-by-category", { params: params(period) })
     return response.data
   },
 
-  async getIncomeByCategory(month?: string | null): Promise<ScopedResponse<CategoryBreakdown>> {
-    const response = await api.get("/indicators/income-by-category", { params: params(month) })
+  async getIncomeByCategory(period?: Period): Promise<PeriodResponse<CategoryBreakdown>> {
+    const response = await api.get("/indicators/income-by-category", { params: params(period) })
     return response.data
   }
 }

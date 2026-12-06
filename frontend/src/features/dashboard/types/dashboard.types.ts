@@ -5,11 +5,26 @@ import type { DecimalString } from "../../../shared/utils/money"
 
 export type Scope = "monthly" | "accumulated"
 
-// Resposta padrão dos indicadores: o mês pedido e os dois escopos.
+// Modos do seletor: um mês, um intervalo de meses, ou desde o início.
+export type PeriodMode = "month" | "range" | "all"
+
+// Intervalo de meses, inclusive ("AAAA-MM")
+export interface MonthRange {
+  start: string
+  end: string
+}
+
+// Resposta padrão dos indicadores: o período pedido e os dois escopos.
 export interface ScopedResponse<T> {
-  month: string // "AAAA-MM"
-  monthly: T
+  month: string // "AAAA-MM" (no intervalo, o último mês)
+  monthly: T // o período pedido: um mês ou o intervalo
   accumulated: T // desde o início
+}
+
+// Saldo e categorias também aceitam intervalo e devolvem os limites.
+export interface PeriodResponse<T> extends ScopedResponse<T> {
+  start_month: string
+  end_month: string
 }
 
 // /indicators/balance

@@ -8,10 +8,12 @@ import { monthName } from "../../../shared/utils/months"
 interface Props {
   // null = mês atual (a API escolhe)
   month: string | null
+  // Explica por que é esse mês (ex.: "último mês do intervalo")
+  note?: string
 }
 
 // Resumo dos orçamentos do mês; números e situação vêm da API.
-export default function BudgetSnapshotCard({ month }: Props) {
+export default function BudgetSnapshotCard({ month, note }: Props) {
   const [summary, setSummary] = useState<BudgetSummary | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -43,7 +45,10 @@ export default function BudgetSnapshotCard({ month }: Props) {
       <header className="breakdown-header">
         <div>
           <h3>Orçamentos</h3>
-          <p className="dash-hint">{summary ? monthName(summary.month) : " "}</p>
+          <p className="dash-hint">
+            {summary ? monthName(summary.month) : " "}
+            {summary && note ? ` · ${note}` : ""}
+          </p>
         </div>
         <Link to="/budgets" className="dash-link">Ver orçamentos →</Link>
       </header>

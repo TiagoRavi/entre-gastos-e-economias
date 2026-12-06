@@ -13,6 +13,7 @@ import { dashboardService } from "../../../features/dashboard/services/dashboard
 import type { CashflowItem } from "../../../features/dashboard/types/dashboard.types"
 import { currentMonthLocal } from "../../utils/date"
 import { formatBRL } from "../../utils/money"
+import { monthsBetween, shiftMonth, shortMonth as monthLabel } from "../../utils/months"
 
 // Cores validadas para daltonismo (ΔE 9,6 deutan/protan) e contraste ≥ 3:1
 // sobre branco. Verde = entra, laranja = sai.
@@ -20,20 +21,12 @@ export const INCOME_COLOR = "#166534"
 export const EXPENSE_COLOR = "#ea580c"
 const MONTHS = 12
 
-const MONTH_LABELS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
-
 const brlCompact = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
   notation: "compact",
   maximumFractionDigits: 1
 })
-
-// "2026-12" → "dez/26"
-const monthLabel = (key: string) => {
-  const [year, month] = key.split("-")
-  return `${MONTH_LABELS[Number(month) - 1]}/${year.slice(2)}`
-}
 
 type Row = {
   month: string
@@ -46,14 +39,11 @@ type Row = {
   expense: number
 }
 
-// Os N meses até `endMonth`, com zero onde não houve movimento.
-function lastMonths(items: CashflowItem[], endMonth: string, count: number): Row[] {
+// Os meses de `startMonth` a `endMonth`, com zero onde não houve movimento.
+function monthRows(items: CashflowItem[], startMonth: string, endMonth: string): Row[] {
   const byMonth = new Map(items.map((item) => [item.month, item]))
-  const [year, month] = endMonth.split("-").map(Number)
 
-  return Array.from({ length: count }, (_, i) => {
-    const date = new Date(year, month - 1 - (count - 1 - i), 1)
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+  return monthsBetween(startMonth, endMonth).map((key) => {
     const item = byMonth.get(key)
     const incomeText = item?.income ?? "0.00"
     const expenseText = item?.expense ?? "0.00"
@@ -64,9 +54,11 @@ function lastMonths(items: CashflowItem[], endMonth: string, count: number): Row
 interface Props {
   // Último mês mostrado (padrão: mês atual)
   endMonth?: string
+  // Primeiro mês mostrado (padrão: 12 meses até endMonth)
+  startMonth?: string
 }
 
-export default function MonthlyMovementChart({ endMonth }: Props) {
+export default function MonthlyMovementChart({ endMonth, startMonth }: Props) {
   const [items, setItems] = useState<CashflowItem[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -84,14 +76,16 @@ export default function MonthlyMovementChart({ endMonth }: Props) {
   }, [])
 
   const last = endMonth ?? currentMonthLocal()
-  const data = useMemo(() => lastMonths(items, last, MONTHS), [items, last])
+  const first = startMonth ?? shiftMonth(last, -(MONTHS - 1))
+  const data = useMemo(() => monthRows(items, first, last), [items, first, last])
   const empty = data.every((d) => d.income === 0 && d.expense === 0)
 
   return (
     <div className="card">
       <h3 style={{ margin: 0 }}>Movimentação</h3>
       <p style={subtitle}>
-        Entradas e saídas confirmadas por mês, sem transferências (12 meses até {monthLabel(last)})
+        Entradas e saídas confirmadas por mês, sem transferências (
+        {startMonth ? `${monthLabel(first)} a ${monthLabel(last)}` : `12 meses até ${monthLabel(last)}`})
       </p>
 
       {loading && <p style={message}>Carregando…</p>}
