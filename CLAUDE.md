@@ -44,6 +44,14 @@ Não há lint nem formatter configurado no backend. No frontend, `npm run lint`
 deve terminar com 0 erros e `npm run build` deve passar (3 avisos de
 dependência de hooks são intencionais). Não há testes automatizados de frontend.
 
+## CI
+
+`.github/workflows/ci.yml` roda em todo PR e em push na `main`: pytest com
+Postgres descartável (`finance_test`, sem `.env`, sem chave da OpenAI) e, no
+frontend, `npm ci`, lint e build. Dependência nova no Python vai para
+`requirements.txt` e `requirements.lock.txt`; no frontend, sempre com
+`package-lock.json` atualizado (o CI usa `npm ci`).
+
 ## Arquitetura do backend
 
 ```
