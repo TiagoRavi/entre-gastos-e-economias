@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react"
-import axios from "axios"
 import { api } from "../../../api/client"
 import type { DecimalString } from "../../../shared/utils/money"
 
@@ -41,16 +40,6 @@ const fetchSummary = async (month: string | null): Promise<BudgetSummary> => {
     params: month ? { month } : undefined
   })
   return res.data
-}
-
-// Mensagem de erro da API ("detail" já vem em pt-BR) ou uma genérica.
-export function apiErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data?.detail
-    if (typeof detail === "string") return detail
-    if (error.response?.status === 422) return "Verifique os valores informados."
-  }
-  return fallback
 }
 
 export function useBudgets() {

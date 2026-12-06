@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { apiErrorMessage, useBudgets } from "../hooks/useBudgets"
+import { useBudgets } from "../hooks/useBudgets"
+import { apiErrorMessage } from "../../../shared/utils/apiError"
 import type { BudgetItem, BudgetStatus, MonthStatus } from "../hooks/useBudgets"
 import { useCategories } from "../../categories/hooks/useCategories"
 import { formatBRL, isNegative, withoutSign } from "../../../shared/utils/money"

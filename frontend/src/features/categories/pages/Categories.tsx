@@ -1,22 +1,44 @@
 import { useEffect, useState } from "react"
 import { api } from "../../../api/client"
+import { apiErrorMessage } from "../../../shared/utils/apiError"
+import "../categories.css"
+
+type CategoryType = "income" | "expense"
 
 interface Category {
   id: number
   name: string
-  type: "income" | "expense"
+  type: CategoryType
 }
 
+// A API já devolve ordenado por nome.
 const fetchCategories = async (): Promise<Category[]> => {
   const response = await api.get("/categories/")
   return response.data
 }
 
-export default function Categories() {
+const COLUMNS: { type: CategoryType; title: string; empty: string }[] = [
+  { type: "expense", title: "Despesas", empty: "Nenhuma categoria de despesa." },
+  { type: "income", title: "Receitas", empty: "Nenhuma categoria de receita." }
+]
 
+export default function Categories() {
   const [categories, setCategories] = useState<Category[]>([])
+  const [loadError, setLoadError] = useState(false)
+
+  // Criação
   const [name, setName] = useState("")
-  const [type, setType] = useState<"income" | "expense">("income")
+  const [type, setType] = useState<CategoryType>("expense")
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+
+  // Edição do nome (uma linha por vez)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editName, setEditName] = useState("")
+  const [editError, setEditError] = useState<string | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const loadCategories = async () => {
     setCategories(await fetchCategories())
@@ -27,148 +49,186 @@ export default function Categories() {
   useEffect(() => {
     fetchCategories()
       .then(setCategories)
-      .catch((error) => console.error("Erro ao carregar categorias", error))
+      .catch((error) => {
+        console.error("Erro ao carregar categorias", error)
+        setLoadError(true)
+      })
   }, [])
 
-  const createCategory = async () => {
-
-    if (!name) return
-
-    await api.post("/categories/", {
-      name,
-      type
-    })
-
-    setName("")
-    loadCategories()
+  const createCategory = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setCreating(true)
+    setCreateError(null)
+    try {
+      // Nome é validado pela API (vazio, tamanho, repetido)
+      await api.post("/categories/", { name, type })
+      setName("")
+      await loadCategories()
+    } catch (error) {
+      setCreateError(apiErrorMessage(error, "Não foi possível criar a categoria."))
+    } finally {
+      setCreating(false)
+    }
   }
 
-  const deleteCategory = async (id: number) => {
-    await api.delete(`/categories/${id}`)
-    loadCategories()
+  const startEdit = (category: Category) => {
+    setEditingId(category.id)
+    setEditName(category.name)
+    setEditError(null)
   }
 
-  const formatType = (type: string) => {
-    return type === "income" ? "Receita" : "Despesa"
+  const cancelEdit = () => {
+    setEditingId(null)
+    setEditError(null)
   }
 
-  const typeColor = (type: string) => {
-    return type === "income" ? "#16a34a" : "#dc2626"
+  const saveEdit = async (category: Category) => {
+    if (editName === category.name) {
+      cancelEdit()
+      return
+    }
+    setSavingEdit(true)
+    setEditError(null)
+    try {
+      await api.put(`/categories/${category.id}`, { name: editName })
+      setEditingId(null)
+      await loadCategories()
+    } catch (error) {
+      setEditError(apiErrorMessage(error, "Não foi possível renomear a categoria."))
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  const deleteCategory = async (category: Category) => {
+    const ok = confirm(
+      `Excluir a categoria "${category.name}"?\n\n` +
+      "As transações dela continuam existindo, mas ficam \"Sem categoria\", " +
+      "e os orçamentos dessa categoria são apagados."
+    )
+    if (!ok) return
+    setActionError(null)
+    try {
+      await api.delete(`/categories/${category.id}`)
+      await loadCategories()
+    } catch (error) {
+      setActionError(apiErrorMessage(error, "Não foi possível excluir a categoria."))
+    }
   }
 
   return (
-    <div>
+    <div className="categories-page">
+      <header>
+        <h1 style={{ margin: 0 }}>Categorias</h1>
+        <p className="categories-muted">Organize receitas e despesas. Renomear não altera os lançamentos.</p>
+      </header>
 
-      <h1 style={{ marginBottom: "20px" }}>
-        Categorias
-      </h1>
+      <form className="card category-form" onSubmit={createCategory} noValidate>
+        <div className="form-group category-form-name">
+          <label htmlFor="category-name">Nome</label>
+          <input
+            id="category-name"
+            placeholder="Ex.: Mercado"
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
 
-      {/* FORM */}
+        <div className="form-group">
+          <label htmlFor="category-type">Tipo</label>
+          <select
+            id="category-type"
+            value={type}
+            onChange={(e) => setType(e.target.value as CategoryType)}
+          >
+            <option value="expense">Despesa</option>
+            <option value="income">Receita</option>
+          </select>
+        </div>
 
-      <div
-        style={{
-          background: "white",
-          padding: "20px",
-          borderRadius: "12px",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
-          marginBottom: "30px",
-          display: "flex",
-          gap: "10px",
-          flexWrap: "wrap"
-        }}
-      >
-
-        <input
-          placeholder="Nome da categoria"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value as "income" | "expense")}
-        >
-          <option value="income">Receita</option>
-          <option value="expense">Despesa</option>
-        </select>
-
-        <button
-          onClick={createCategory}
-          style={{
-            background: "#4f46e5",
-            color: "white",
-            border: "none",
-            borderRadius: "8px",
-            padding: "6px 14px",
-            cursor: "pointer"
-          }}
-        >
-          Criar
+        <button type="submit" className="button-primary" disabled={creating}>
+          {creating ? "Criando…" : "Criar categoria"}
         </button>
 
+        {createError && <p className="categories-alert" role="alert">{createError}</p>}
+      </form>
+
+      {loadError && <p className="categories-alert" role="alert">Não foi possível carregar as categorias.</p>}
+      {actionError && <p className="categories-alert" role="alert">{actionError}</p>}
+
+      <div className="categories-columns">
+        {COLUMNS.map((column) => {
+          const items = categories.filter((c) => c.type === column.type)
+          return (
+            <section key={column.type} className={`card category-column is-${column.type}`}>
+              <h2>
+                {column.title} <span className="category-count">{items.length}</span>
+              </h2>
+
+              {items.length === 0 && <p className="categories-muted">{column.empty}</p>}
+
+              <ul className="category-list">
+                {items.map((category) => (
+                  <li key={category.id} className="category-row">
+                    {editingId === category.id ? (
+                      <form
+                        className="category-edit"
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          saveEdit(category)
+                        }}
+                      >
+                        <input
+                          aria-label={`Novo nome para ${category.name}`}
+                          value={editName}
+                          maxLength={100}
+                          autoFocus
+                          onChange={(e) => setEditName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") cancelEdit()
+                          }}
+                        />
+                        <div className="category-actions">
+                          <button type="submit" className="button-primary small" disabled={savingEdit}>
+                            {savingEdit ? "Salvando…" : "Salvar"}
+                          </button>
+                          <button type="button" className="link-muted" onClick={cancelEdit}>
+                            Cancelar
+                          </button>
+                        </div>
+                        {editError && <p className="categories-alert" role="alert">{editError}</p>}
+                      </form>
+                    ) : (
+                      <>
+                        <span className="category-name">{category.name}</span>
+                        <div className="category-actions">
+                          <button
+                            type="button"
+                            className="link-action"
+                            onClick={() => startEdit(category)}
+                            aria-label={`Editar nome de ${category.name}`}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="link-danger"
+                            onClick={() => deleteCategory(category)}
+                            aria-label={`Excluir ${category.name}`}
+                          >
+                            Excluir
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })}
       </div>
-
-      {/* LISTA */}
-
-      <div
-        style={{
-          background: "white",
-          borderRadius: "12px",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.05)"
-        }}
-      >
-
-        {categories.map((category) => (
-
-          <div
-            key={category.id}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "14px 20px",
-              borderBottom: "1px solid #eee"
-            }}
-          >
-
-            <span style={{ fontWeight: 500 }}>
-              {category.name}
-            </span>
-
-            <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-
-              <span
-                style={{
-                  background: `${typeColor(category.type)}15`,
-                  color: typeColor(category.type),
-                  padding: "4px 8px",
-                  borderRadius: "6px",
-                  fontSize: "12px"
-                }}
-              >
-                {formatType(category.type)}
-              </span>
-
-              <button
-                onClick={() => deleteCategory(category.id)}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "#ef4444",
-                  cursor: "pointer"
-                }}
-              >
-                Excluir
-              </button>
-
-            </div>
-
-          </div>
-
-        ))}
-
-      </div>
-
     </div>
   )
 }

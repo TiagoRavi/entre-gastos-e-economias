@@ -1,0 +1,186 @@
+/* ============================= */
+/* CATEGORIAS                    */
+/* ============================= */
+
+.categories-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.categories-muted {
+  color: #64748b;
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+
+.categories-alert {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 14px;
+}
+
+/* Formulário de criação */
+.category-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.category-form-name {
+  flex: 1 1 240px;
+}
+
+.category-form .form-group select {
+  min-width: 140px;
+}
+
+.category-form .button-primary {
+  height: 40px;
+}
+
+.button-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+
+/* Colunas Despesas / Receitas */
+.categories-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.category-column {
+  --type-color: #b91c1c;
+  --type-bg: #fee2e2;
+  border-top: 3px solid var(--type-color);
+}
+
+.category-column.is-income {
+  --type-color: #166534;
+  --type-bg: #dcfce7;
+}
+
+.category-column h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.category-count {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--type-bg);
+  color: var(--type-color);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.category-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.category-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.category-row:last-child {
+  border-bottom: none;
+}
+
+.category-name {
+  font-weight: 500;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.category-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.link-action,
+.link-danger,
+.link-muted {
+  border: none;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.link-action {
+  color: #4f46e5;
+}
+
+.link-danger {
+  color: #b91c1c;
+}
+
+.link-muted {
+  color: #64748b;
+}
+
+.link-action:hover,
+.link-danger:hover,
+.link-muted:hover {
+  text-decoration: underline;
+}
+
+/* Edição inline */
+.category-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 0;
+}
+
+.category-edit input {
+  flex: 1 1 180px;
+  height: 38px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid #c7d2fe;
+  background: white;
+  font-size: 14px;
+}
+
+.button-primary.small {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 899px) {
+  .categories-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .category-form .form-group,
+  .category-form .button-primary {
+    flex: 1 1 100%;
+  }
+}
