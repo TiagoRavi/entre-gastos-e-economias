@@ -105,7 +105,13 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   some das listas, não recebe lançamentos/transferências novos, mas o histórico
   e as transferências ficam intactos e o que já está nela pode ser editado.
   Sem transações → apagada de verdade. Toda consulta de contas "ativas" deve
-  filtrar `archived_at IS NULL`.
+  filtrar `archived_at IS NULL`. Arquivadas: `GET /accounts/archived`;
+  reativar: `POST /accounts/{id}/unarchive`.
+- **Conta:** tipo só `bank`/`cash`/`credit_card`/`savings`
+  (`app/constants/account_types.py`); nome 1–100 caracteres, **único entre as
+  contas ativas** (arquivada não ocupa o nome; reativar exige nome livre).
+  Editar (`PUT /accounts/{id}`) muda só nome e tipo: o saldo inicial não muda
+  porque alteraria todo o histórico. Total dos saldos: `GET /accounts/summary`.
 - **Excluir categoria:** as transações ficam "Sem categoria"
   (`category_id = NULL`) e os orçamentos da categoria são apagados.
 - **Categoria:** tipo só `income`/`expense`; nome sem espaços nas pontas,
@@ -183,19 +189,16 @@ Prioridade aproximada; remova o item quando for corrigido.
 1. `domain/indicators/projection_indicator.py` faz média por transação × 30 e
    conta pendentes. Falta definir a regra da projeção (endpoint não usado pelo
    frontend, assim como `savings-rate`).
-2. Sem handler global: e-mail duplicado concorrente e textos longos fora
-   de transações/categorias (ex.: nome de conta) viram 500. Tipo de conta não
-   é validado (frontend usa `bank`/`credit_card`; constantes dizem
-   `checking`/`credit`).
+2. Sem handler global: e-mail duplicado concorrente e textos longos em
+   campos ainda não validados viram 500.
 3. R1 só é aplicada por inteiro no saldo das contas: indicadores e gasto do
    orçamento contam `confirmed` do mês **inclusive com data futura**. Falta
    decidir/aplicar o "até hoje" lá também.
 4. Indicadores carregam todas as transações do usuário em memória (N+1 na
    categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
-5. Não há tela para ver ou desarquivar contas arquivadas.
-6. Código morto: `services/report_service.py`, `get_db_session()`,
+5. Código morto: `services/report_service.py`, `get_db_session()`,
    componentes `features/transactions/components/TransactionModal.tsx` e
    `TransactionItem.tsx` (a tela usa `TransactionFormModal`/`TransferFormModal`).
    A URL da API está fixa em `frontend/src/api/client.ts`.
-7. Assistente sem limite de chamadas por usuário (cada pergunta custa uma
+6. Assistente sem limite de chamadas por usuário (cada pergunta custa uma
    chamada paga à OpenAI) e sem histórico: cada pergunta é respondida isolada.
