@@ -21,10 +21,10 @@ usuário em **português**.
 docker compose up -d --build
 
 # Testes do backend (banco finance_test, NÃO usa o .env)
-docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test run --rm tests
+docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test run --rm --build tests
 
 # Um teste específico
-docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test run --rm tests \
+docker compose -f docker-compose.yml -f docker-compose.test.yml --profile test run --rm --build tests \
   sh -c "pip install -q --user -r requirements-dev.txt -c requirements.lock.txt && python -m pytest tests/test_rules.py -q"
 
 # Frontend
@@ -33,7 +33,15 @@ cd frontend && npm run lint
 cd frontend && npm run build   # tsc -b && vite build
 ```
 
-Não há lint nem formatter configurado no backend.
+**Sempre use `--build` nos testes:** o container de teste monta só `tests/`;
+o código de `app/` vem da imagem. Sem rebuild, os testes rodam contra o código
+antigo e o resultado é enganoso.
+
+Mudou código do backend e quer ver no app? `docker compose up -d --build api`
+(o entrypoint aplica migrations pendentes no banco real: faça backup antes).
+
+Não há lint nem formatter configurado no backend. No frontend, o lint ainda
+tem erros antigos: compare antes/depois do arquivo que você mexeu.
 
 ## Arquitetura do backend
 
@@ -46,7 +54,8 @@ app/schemas/             Pydantic (entrada/saída)
 app/domain/indicators/   cálculos puros do dashboard
 app/core/                config, database, dependencies (get_db, get_current_user),
                          security (JWT), rate_limit (login), clock (fuso)
-migrations/              Alembic (baseline 8c1249e2fe90 → 3a9f1c7d2b64 transfer_id)
+migrations/              Alembic (baseline 8c1249e2fe90 → 3a9f1c7d2b64 transfer_id
+                         → 5d2e8a41c9f7 accounts.archived_at)
 ```
 
 Padrão de rota: `Depends(get_db)` + `Depends(get_current_user)` e passa
@@ -70,9 +79,17 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   `shared/utils/date.ts` (`todayLocal`, `currentMonthLocal`), nunca
   `toISOString()`.
 - **Mês** nos indicadores vem como `AAAA-MM` e é validado (`_resolve_month`).
-- Regra decidida e ainda não implementada: conta com transações deve ser
-  **arquivada**, não apagada (teste `xfail(strict)` em `tests/test_rules.py`).
-  Ao implementar, remova a marca xfail.
+- **Excluir conta:** com transações → **arquivada** (`accounts.archived_at`):
+  some das listas, não recebe lançamentos/transferências novos, mas o histórico
+  e as transferências ficam intactos e o que já está nela pode ser editado.
+  Sem transações → apagada de verdade. Toda consulta de contas "ativas" deve
+  filtrar `archived_at IS NULL`.
+- **Excluir categoria:** as transações ficam "Sem categoria"
+  (`category_id = NULL`) e os orçamentos da categoria são apagados.
+- **Nunca** usar `cascade="all, delete-orphan"` de conta/categoria para
+  transações: exclusão nunca pode apagar histórico financeiro.
+- A API serializa `Decimal` como **string** (`"1115.45"`): no frontend sempre
+  `Number(...)` antes de somar ou formatar.
 
 ## Banco e migrações
 
@@ -116,28 +133,24 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
 
 Prioridade aproximada; remova o item quando for corrigido.
 
-1. **Excluir categoria apaga as transações dela** e **excluir conta apaga as
-   transações**, deixando a outra ponta de transferências órfã
-   (`cascade="all, delete-orphan"` em `models/category.py` e
-   `models/account.py`).
-2. `domain/indicators/savings_indicator.py` soma despesas negativas (taxa > 100%)
-   e conta pendentes; `projection_indicator.py` faz média por transação × 30.
-3. Build do frontend quebrado: `features/dashboard/types/dashboard.types.ts` foi
+1. `domain/indicators/projection_indicator.py` faz média por transação × 30 e
+   conta pendentes. Falta definir a regra da projeção (endpoint não usado pelo
+   frontend, assim como `savings-rate`).
+2. Build do frontend quebrado: `features/dashboard/types/dashboard.types.ts` foi
    sobrescrito com uma cópia do hook `useDashboard` no commit `513e179` (os
    tipos originais estão em `b3669a7`, desatualizados). Lint com 12 erros.
-4. Testes usam `date.today()` (UTC): entre 21h e 0h de São Paulo 4 testes
-   falham. Devem usar `hoje_local()`.
-5. Assistente (`services/assistant_service.py`): envia `user_id` e dados ao n8n,
+3. Assistente (`services/assistant_service.py`): envia `user_id` e dados ao n8n,
    `print` da resposta, devolve `debug` com erros ao cliente, rota `async` com
    consultas síncronas, totais incluem pendentes/transferências.
-6. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
+4. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
    duplicado concorrente viram 500. `status`, tipo de conta e de categoria não
    são validados (frontend usa `bank`/`credit_card`; constantes dizem
    `checking`/`credit`).
-7. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
-8. Indicadores carregam todas as transações do usuário em memória (N+1 na
+5. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
+6. Indicadores carregam todas as transações do usuário em memória (N+1 na
    categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
-9. Código morto: `api/v1/endpoints/assistant.py`, `services/report_service.py`,
+7. Não há tela para ver ou desarquivar contas arquivadas.
+8. Código morto: `api/v1/endpoints/assistant.py`, `services/report_service.py`,
    `get_db_session()`, componentes `TransactionListCard`/`TransferModal`/
    `TransactionModal`/`TransactionItem` e o hook `useTransactions`.
    A URL da API está fixa em `frontend/src/api/client.ts`.
