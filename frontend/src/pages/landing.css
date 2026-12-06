@@ -1,0 +1,320 @@
+/* ============================= */
+/* PÁGINA INICIAL                */
+/* ============================= */
+
+.landing {
+  min-height: 100vh;
+  padding-top: var(--topbar-height);
+  background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+  color: #0f172a;
+}
+
+.landing main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Topo */
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 48px;
+  padding: 72px 0 64px;
+}
+
+.landing-hero h1 {
+  margin: 0 0 16px;
+  font-size: clamp(32px, 5vw, 52px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.landing-hero-text p {
+  margin: 0 0 28px;
+  max-width: 34em;
+  font-size: 18px;
+  line-height: 1.55;
+  color: #475569;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.landing-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: white;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.landing-btn:hover {
+  background: #f1f5f9;
+}
+
+.landing-btn.is-primary {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: white;
+}
+
+.landing-btn.is-primary:hover {
+  background: #4338ca;
+}
+
+.landing-btn:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 3px;
+}
+
+/* Prévia ilustrativa */
+.landing-preview {
+  position: relative;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.10);
+}
+
+.landing-preview-tag {
+  position: absolute;
+  top: -11px;
+  right: 16px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.landing-preview-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.landing-preview-tiles div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.landing-preview-tiles span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.landing-preview-tiles strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.landing-preview-tiles .is-income { color: #166534; }
+.landing-preview-tiles .is-expense { color: #b91c1c; }
+
+.landing-preview-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.landing-preview-card p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.landing-preview-card ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-preview-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-preview-track {
+  height: 8px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.landing-preview-track div {
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: #ea580c;
+}
+
+/* Recursos */
+.landing-features {
+  padding: 32px 0 56px;
+}
+
+.landing-features h2,
+.landing-cta h2 {
+  margin: 0 0 24px;
+  font-size: 26px;
+  text-align: center;
+}
+
+.landing-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-feature {
+  padding: 22px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: white;
+}
+
+.landing-feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #eef2ff;
+  font-size: 20px;
+}
+
+.landing-feature h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.landing-feature p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+/* Chamada final */
+.landing-cta {
+  margin-bottom: 56px;
+  padding: 40px 24px;
+  border-radius: 20px;
+  background: #0f172a;
+  color: white;
+  text-align: center;
+}
+
+.landing-cta h2 {
+  margin-bottom: 8px;
+}
+
+.landing-cta p {
+  margin: 0 0 24px;
+  color: #cbd5e1;
+}
+
+.landing-cta .landing-actions {
+  justify-content: center;
+}
+
+.landing-cta .landing-btn:not(.is-primary) {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: white;
+}
+
+.landing-cta .landing-btn:not(.is-primary):hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.landing-cta .landing-btn:focus-visible {
+  outline-color: #a5b4fc;
+}
+
+@media (max-width: 899px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding: 48px 0;
+  }
+
+  .landing-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .landing main {
+    padding: 0 16px;
+  }
+
+  .landing-hero {
+    padding: 32px 0 40px;
+  }
+
+  .landing-hero-text p {
+    font-size: 16px;
+  }
+
+  .landing-actions .landing-btn {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  .landing-cta {
+    padding: 32px 20px;
+  }
+
+  .landing-cta .landing-actions {
+    flex-direction: column;
+  }
+
+  .landing-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-preview {
+    padding: 14px;
+  }
+
+  .landing-preview-tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .landing-preview-tiles div:last-child {
+    grid-column: span 2;
+  }
+}

@@ -4,11 +4,20 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, get_current_user
-from app.schemas.account_schema import AccountCreate, AccountResponse
+from app.schemas.account_schema import (
+    AccountCreate,
+    AccountResponse,
+    AccountSummary,
+    AccountUpdate,
+)
 from app.services.account_service import (
     create_user_account,
+    get_user_accounts_summary,
+    list_archived_user_accounts,
     list_user_accounts,
-    remove_user_account
+    remove_user_account,
+    unarchive_user_account,
+    update_user_account,
 )
 
 
@@ -44,6 +53,44 @@ def list_accounts(
         db,
         current_user.id
     )
+
+
+@router.get("/summary", response_model=AccountSummary)
+def accounts_summary(
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    """Contas ativas com saldo atual e o total (calculado aqui)."""
+    return get_user_accounts_summary(db, current_user.id)
+
+
+@router.get("/archived", response_model=list[AccountResponse])
+def list_archived_accounts(
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    return list_archived_user_accounts(db, current_user.id)
+
+
+@router.put("/{account_id}", response_model=AccountResponse)
+def update_account(
+    account_id: int,
+    account_data: AccountUpdate,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    return update_user_account(
+        db, current_user.id, account_id, account_data.name, account_data.type
+    )
+
+
+@router.post("/{account_id}/unarchive", response_model=AccountResponse)
+def unarchive_account(
+    account_id: int,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    return unarchive_user_account(db, current_user.id, account_id)
 
 
 @router.delete("/{account_id}")

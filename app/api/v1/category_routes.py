@@ -4,11 +4,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db, get_current_user
-from app.schemas.category_schema import CategoryCreate, CategoryResponse
+from app.schemas.category_schema import CategoryCreate, CategoryResponse, CategoryUpdate
 from app.services.category_service import (
     create_user_category,
     list_user_categories,
-    remove_user_category
+    remove_user_category,
+    rename_user_category
 )
 
 
@@ -42,6 +43,22 @@ def list_categories(
     return list_user_categories(
         db,
         current_user.id
+    )
+
+
+@router.put("/{category_id}", response_model=CategoryResponse)
+def rename_category(
+    category_id: int,
+    category_data: CategoryUpdate,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+
+    return rename_user_category(
+        db,
+        current_user.id,
+        category_id,
+        category_data.name
     )
 
 

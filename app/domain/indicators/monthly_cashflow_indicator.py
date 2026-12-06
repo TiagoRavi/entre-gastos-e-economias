@@ -1,51 +1,72 @@
 from collections import defaultdict
-from datetime import datetime
+from decimal import Decimal
+
+
+def _normalize_transaction_type(value) -> str:
+    if value is None:
+        return ""
+
+    if hasattr(value, "value"):
+        value = value.value
+
+    return str(value).strip().lower()
+
+
+def _normalize_status(value) -> str:
+    if value is None:
+        return ""
+
+    if hasattr(value, "value"):
+        value = value.value
+
+    return str(value).strip().lower()
 
 
 def calculate_monthly_cashflow(transactions, month=None):
-
-    monthly = defaultdict(lambda: {"income": 0, "expense": 0})
-
-    # filtro por mês selecionado
-    if month:
-
-        year, m = month.split("-")
-        year = int(year)
-        m = int(m)
-
-        transactions = [
-            t for t in transactions
-            if t.date.year == year and t.date.month == m
-        ]
+    monthly = defaultdict(
+        lambda: {
+            "income": Decimal("0.00"),
+            "expense": Decimal("0.00"),
+        }
+    )
 
     for t in transactions:
+        if _normalize_status(getattr(t, "status", None)) != "confirmed":
+            continue
 
-        m = t.date.strftime("%b")
+        key = f"{t.date.year}-{t.date.month:02d}"
+        tx_type = _normalize_transaction_type(t.type)
+        amount = Decimal(str(t.amount))
 
-        if t.type == "income":
-            monthly[m]["income"] += t.amount
+        if tx_type == "income":
+            monthly[key]["income"] += amount
 
-        elif t.type == "expense":
-            monthly[m]["expense"] += t.amount
+        elif tx_type == "expense":
+            monthly[key]["expense"] += abs(amount)
 
-    result = []
-
-    for m, values in monthly.items():
-        result.append({
-            "month": m,
+    items = [
+        {
+            "month": key,
             "income": values["income"],
-            "expense": values["expense"]
-        })
+            "expense": values["expense"],
+        }
+        for key, values in sorted(monthly.items())
+    ]
 
-    # se não houver transações retorna mês zerado
-    if not result and month:
+    # filtro opcional por mês específico
+    if month:
+        items = [
+            item
+            for item in items
+            if item["month"] == month
+        ]
 
-        m = datetime.strptime(month, "%Y-%m").strftime("%b")
+    # garante mês zerado se não houver transação
+    if month and not items:
+        items = [{
+            "month": month,
+            "income": Decimal("0.00"),
+            "expense": Decimal("0.00"),
+        }]
 
-        result.append({
-            "month": m,
-            "income": 0,
-            "expense": 0
-        })
-
-    return result
+    return items

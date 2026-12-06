@@ -1,0 +1,320 @@
+/* ============================= */
+/* BARRA LATERAL E TOPBAR        */
+/* Visual. Posição, tamanhos e a */
+/* gaveta < 1024px: layout.css.  */
+/* ============================= */
+
+/* Barra lateral */
+.nav-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 14px;
+  overflow-y: auto;
+  background: #0f172a;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  color: white;
+  text-decoration: none;
+}
+
+.nav-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #4f46e5;
+  font-size: 20px;
+}
+
+.nav-brand-title {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.nav-brand-subtitle {
+  display: block;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-link:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: white;
+}
+
+/* Ativo: um destaque só (fundo + barra à esquerda) */
+.nav-link.is-active {
+  background: rgba(99, 102, 241, 0.18);
+  color: white;
+  font-weight: 600;
+}
+
+.nav-link.is-active::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #818cf8;
+}
+
+.nav-icon {
+  width: 22px;
+  text-align: center;
+  font-size: 16px;
+}
+
+/* Topbar */
+.nav-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #0f172a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: white;
+}
+
+.topbar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.topbar-home {
+  color: white;
+  text-decoration: none;
+}
+
+.topbar-auth {
+  display: flex;
+  gap: 10px;
+}
+
+.topbar-btn {
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.topbar-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.topbar-btn.is-primary {
+  border-color: #4f46e5;
+  background: #4f46e5;
+}
+
+.topbar-btn.is-primary:hover {
+  background: #4338ca;
+}
+
+.topbar-user {
+  position: relative;
+}
+
+.topbar-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 260px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: white;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topbar-profile:hover,
+.topbar-profile[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.topbar-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #4f46e5;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.topbar-avatar.is-large {
+  width: 42px;
+  height: 42px;
+}
+
+.topbar-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar-user-name,
+.topbar-user-email {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.topbar-user-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.topbar-user-email {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.topbar-chevron {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.topbar-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 100;
+  width: min(300px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: #1e293b;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+.topbar-dropdown-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.topbar-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.topbar-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.topbar-menu-item:disabled {
+  color: #94a3b8;
+  cursor: default;
+}
+
+.topbar-menu-item.is-danger {
+  margin-top: 4px;
+  color: #fca5a5;
+}
+
+.topbar-soon {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Foco visível pelo teclado em tudo que é clicável */
+.nav-brand:focus-visible,
+.nav-link:focus-visible,
+.topbar-home:focus-visible,
+.topbar-btn:focus-visible,
+.topbar-profile:focus-visible,
+.topbar-menu-item:focus-visible,
+.menu-toggle:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  /* Topbar só com o avatar */
+  .topbar-profile {
+    padding: 4px;
+  }
+
+  .topbar-profile .topbar-user-info,
+  .topbar-chevron {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link {
+    transition: none;
+  }
+}

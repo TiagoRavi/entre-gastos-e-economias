@@ -1,0 +1,326 @@
+/* ============================= */
+/* DASHBOARD                     */
+/* ============================= */
+
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dash-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dash-hint {
+  display: block;
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.dash-alert {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 14px;
+}
+
+.text-income { color: #166534; }
+.text-expense { color: #b91c1c; }
+.text-negative { color: #b91c1c !important; }
+
+/* Seletor de período */
+.period-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.period-selector .month-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.period-selector .month-nav span {
+  min-width: 150px;
+  text-align: center;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.period-selector .month-nav button {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 9px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.period-selector .month-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.scope-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.scope-switch button {
+  padding: 0 14px;
+  min-height: 36px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scope-switch button.is-active {
+  background: #4f46e5;
+  color: white;
+}
+
+.range-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.range-label {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.period-selector .range-picker .month-nav span {
+  min-width: 64px;
+}
+
+/* Resumo */
+.summary-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.summary-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.summary-label {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.summary-tile strong {
+  font-size: 24px;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.summary-tile strong.text-income { color: #166534; }
+.summary-tile strong.text-expense { color: #b91c1c; }
+
+/* Grade dos cards */
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.breakdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.breakdown-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.breakdown-total {
+  font-size: 16px;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.breakdown-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.breakdown-name {
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.breakdown-value {
+  white-space: nowrap;
+  font-weight: 600;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown-value .dash-hint {
+  display: inline;
+  font-weight: 400;
+}
+
+.breakdown-track {
+  height: 8px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.breakdown-track > div {
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+
+/* Orçamentos */
+.dash-link {
+  font-size: 13px;
+  color: #4f46e5;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.dash-link:hover {
+  text-decoration: underline;
+}
+
+.snapshot-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 14px;
+}
+
+.snapshot-values dt {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.snapshot-values dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.snapshot-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.snapshot-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.snapshot-badge.is-ok { background: #dcfce7; color: #166534; }
+.snapshot-badge.is-attention { background: #fef3c7; color: #92400e; }
+.snapshot-badge.is-exceeded { background: #fee2e2; color: #991b1b; }
+
+@media (max-width: 639px) {
+  .period-selector,
+  .period-selector .month-nav {
+    width: 100%;
+  }
+
+  .period-selector .month-nav {
+    justify-content: space-between;
+  }
+
+  .scope-switch {
+    width: 100%;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .scope-switch button {
+    padding: 0 6px;
+  }
+
+  .range-picker {
+    width: 100%;
+  }
+
+  .range-picker .month-nav {
+    flex: 1;
+    width: auto;
+  }
+
+  .period-selector .range-picker .month-nav span {
+    min-width: 0;
+  }
+
+  /* Resumo 2×2, compacto */
+  .summary-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .summary-tile {
+    padding: 14px;
+  }
+
+  .summary-tile strong {
+    font-size: 17px;
+  }
+
+  .summary-tile .dash-hint {
+    font-size: 12px;
+  }
+
+  .snapshot-values {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -1,23 +1,36 @@
 # app/indicators/savings_indicator.py
 
-def calculate_savings_rate(transactions):
+from decimal import Decimal
 
-    total_income = 0
-    total_expenses = 0
+
+def calculate_savings_rate(transactions):
+    """Taxa de poupança = (receitas - despesas) / receitas.
+
+    Regra R1: só transações confirmadas contam. As despesas são gravadas
+    negativas, por isso entram em valor absoluto.
+    """
+
+    total_income = Decimal("0.00")
+    total_expenses = Decimal("0.00")
 
     for transaction in transactions:
 
+        if transaction.status != "confirmed":
+            continue
+
+        amount = Decimal(str(transaction.amount))
+
         if transaction.type == "income":
-            total_income += transaction.amount
+            total_income += amount
 
         elif transaction.type == "expense":
-            total_expenses += transaction.amount
+            total_expenses += abs(amount)
 
     if total_income == 0:
         return {
-            "income": 0,
+            "income": total_income,
             "expenses": total_expenses,
-            "savings_rate": 0
+            "savings_rate": Decimal("0")
         }
 
     savings_rate = (total_income - total_expenses) / total_income

@@ -1,42 +1,58 @@
+import { useEffect, useState } from "react"
 import { Outlet } from "react-router-dom"
-import Sidebar from "../components/Sidebar"
-import Topbar from "../components/Topbar"
+import Sidebar from "../shared/components/navigation/Sidebar"
+import Topbar from "../shared/components/navigation/Topbar"
+import Footer from "../shared/components/navigation/Footer"
+import FinanceAssistantButton from "../shared/components/assistant/FinanceAssistantButton"
 
+// Posição e tamanhos (e a gaveta < 1024px) ficam em shared/styles/layout.css.
 export default function DashboardLayout() {
-  return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        width: "100%"
-      }}
-    >
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => setMenuOpen(false)
 
-      <Sidebar />
+  // Esc fecha a gaveta
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [menuOpen])
+
+  return (
+    <div>
+      <Topbar menuOpen={menuOpen} onMenuClick={() => setMenuOpen((open) => !open)} />
+      <Sidebar open={menuOpen} onNavigate={closeMenu} />
 
       <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          background: "#f3f4f6"
-        }}
-      >
+        className={`app-backdrop${menuOpen ? " is-open" : ""}`}
+        onClick={closeMenu}
+        aria-hidden="true"
+      />
 
-        <Topbar />
+      <main className="app-main" style={mainStyle}>
+        <div style={contentWrapper}>
+          <div className="app-content">
+            <Outlet />
+          </div>
 
-        <main
-          style={{
-            flex: 1,
-            padding: "30px 40px",
-            overflow: "auto"
-          }}
-        >
-          <Outlet />
-        </main>
+          <Footer />
+        </div>
+      </main>
 
-      </div>
-
+      {/* 👇 BOTÃO DO ASSISTENTE */}
+      <FinanceAssistantButton />
     </div>
   )
+}
+
+const mainStyle = {
+  background: "linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%)"
+}
+
+const contentWrapper = {
+  minHeight: "calc(100vh - var(--topbar-height))",
+  display: "flex",
+  flexDirection: "column" as const
 }

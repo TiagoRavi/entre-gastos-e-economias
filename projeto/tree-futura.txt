@@ -1,0 +1,152 @@
+src
+├── app
+│   ├── App.tsx ok
+│   ├── main.tsx ok 
+│   └── routes.tsx ok 
+│
+├── api
+│   ├── client.ts ok 
+│   └── endpoints.ts ok 
+│
+├── layouts
+│   └── DashboardLayout.tsx OK
+│
+├── routes
+│   └── ProtectedRoute.tsx OK
+│
+├── context
+│   └── AuthContext.tsx OK
+│
+├── shared
+│   ├── components
+│   │   ├── ui
+│   │   │   ├── Card.tsx OK
+│   │   │   ├── Button.tsx
+│   │   │   ├── Input.tsx
+│   │   │   ├── Select.tsx
+│   │   │   ├── Modal.tsx
+│   │   │   ├── Badge.tsx
+│   │   │   ├── EmptyState.tsx
+│   │   │   └── Loading.tsx
+│   │   │
+│   │   ├── navigation
+│   │   │   ├── Sidebar.tsx OK
+│   │   │   └── Topbar.tsx OK
+│   │   │
+│   │   └── charts
+│   │       ├── LineChartCard.tsx OK
+│   │       └── PieChartCard.tsx  OK
+│   │
+│   ├── hooks
+│   │   ├── useDisclosure.ts
+│   │   ├── useDebounce.ts
+│   │   └── usePagination.ts
+│   │
+│   ├── utils
+│   │   ├── currency.ts
+│   │   ├── date.ts
+│   │   └── string.ts
+│   │
+│   ├── types
+│   │   └── common.ts
+│   │
+│   └── styles
+│       ├── base.css OK
+│       ├── buttons.css OK
+│       ├── forms.css OK
+│       ├── modal.css OK
+│       ├── table.css OK
+│       └── transitions.css OK
+│
+├── features
+│   ├── auth
+│   │   ├── pages
+│   │   │   ├── Login.tsx OK
+│   │   │   └── Register.tsx OK
+│   │   ├── hooks
+│   │   │   └── useAuthForm.ts 
+│   │   ├── services
+│   │   │   └── authService.ts
+│   │   ├── types
+│   │   │   └── auth.types.ts
+│   │   └── styles
+│   │       └── auth.css OK
+│   │
+│   ├── dashboard
+│   │   ├── pages
+│   │   │   └── Dashboard.tsx OK
+│   │   ├── components
+│   │   │   ├── AccountsDashboardCard.tsx OK
+│   │   │   ├── MonthPickerCard.tsx OK
+│   │   │   ├── TopExpensesCard.tsx OK
+│   │   │   └── DashboardSummaryCards.tsx
+│   │   ├── hooks
+│   │   │   └── useDashboard.ts
+│   │   ├── services
+│   │   │   └── dashboardService.ts
+│   │   ├── types
+│   │   │   └── dashboard.types.ts
+│   │   └── utils
+│   │       └── dashboardMappers.ts
+│   │
+│   ├── accounts
+│   │   ├── pages
+│   │   │   └── Accounts.tsx OK
+│   │   ├── components
+│   │   │   
+│   │   │   ├── AccountForm.tsx OK
+│   │   │   ├── AccountList.tsx OK
+│   │   │   └── AccountsCard.tsx OK
+│   │   ├── hooks
+│   │   │   └── useAccounts.ts OK
+│   │   ├── services
+│   │   │   └── accountsService.ts
+│   │   └── types
+│   │       └── accounts.types.ts
+│   │
+│   ├── transactions
+│   │   ├── pages
+│   │   │   └── Transactions.tsx OK
+│   │   ├── components
+│   │   │   ├── TransactionItem.tsx OK
+│   │   │   ├── TransactionListCard.tsx OK
+│   │   │   ├── TransactionModal.tsx OK
+│   │   │   ├── TransferModal.tsx
+│   │   │   ├── TransactionsHeader.tsx
+│   │   │   ├── TransactionsTable.tsx
+│   │   │   ├── TransactionsPagination.tsx
+│   │   │   └── TransactionActionsMenu.tsx
+│   │   ├── hooks
+│   │   │   ├── useTransactions.ts OK
+│   │   │   ├── useCreateTransaction.ts
+│   │   │   └── useTransfer.ts
+│   │   ├── services
+│   │   │   └── transactionsService.ts
+│   │   ├── types
+│   │   │   └── transactions.types.ts
+│   │   └── utils
+│   │       ├── formatTransaction.ts
+│   │       └── transactionValidators.ts
+│   │
+│   ├── categories
+│   │   ├── pages
+│   │   │   └── Categories.tsx OK
+│   │   ├── hooks
+│   │   │   └── useCategories.ts OK
+│   │   ├── services
+│   │   │   └── categoriesService.ts
+│   │   └── types
+│   │       └── categories.types.ts
+│   │
+│   └── budgets
+│       ├── pages
+│       │   └── Budgets.tsx OK
+│       ├── hooks
+│       │   └── useBudgets.ts OK
+│       ├── services
+│       │   └── budgetsService.ts
+│       └── types
+│           └── budgets.types.ts
+│
+└── pages
+    └── Landing.tsx OK

@@ -31,8 +31,15 @@ class Category(BaseModel):
         back_populates="categories"
     )
 
+    # Sem cascade de exclusão: apagar a categoria NÃO apaga as transações,
+    # elas ficam "Sem categoria" (ver category_repository.delete_category).
     transactions = relationship(
         "Transaction",
+        back_populates="category"
+    )
+
+    budgets = relationship(
+        "Budget",
         back_populates="category",
         cascade="all, delete-orphan"
     )
