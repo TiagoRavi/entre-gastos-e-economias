@@ -113,6 +113,13 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
 
 ## Segurança e privacidade
 
+- **Assistente (n8n):** só saem do sistema a pergunta e o resumo de
+  `assistant_service.build_financial_context` (totais do dashboard e saldo
+  atual das contas ativas). Nunca enviar `user_id`, e-mail ou transações
+  individuais sem perguntar. Erros do n8n viram 502/503 com mensagem para o
+  usuário; corpo e URL do webhook não vão ao navegador nem ao log. Webhook em
+  `N8N_FINANCE_ASSISTANT_WEBHOOK`; nos testes o n8n é simulado
+  (`tests/test_assistente.py`).
 - Nunca ler, exibir ou commitar `.env`, `backups/`, `*.sql` nem
   `projeto/lote*.txt` (dumps/contexto com dados reais). O `.dockerignore` já os
   exclui do build.
@@ -138,18 +145,16 @@ Prioridade aproximada; remova o item quando for corrigido.
 1. `domain/indicators/projection_indicator.py` faz média por transação × 30 e
    conta pendentes. Falta definir a regra da projeção (endpoint não usado pelo
    frontend, assim como `savings-rate`).
-2. Assistente (`services/assistant_service.py`): envia `user_id` e dados ao n8n,
-   `print` da resposta, devolve `debug` com erros ao cliente, rota `async` com
-   consultas síncronas, totais incluem pendentes/transferências.
-3. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
+2. Sem handler global: texto > 255, valor > 10¹⁰, `status` livre e e-mail
    duplicado concorrente viram 500. `status`, tipo de conta e de categoria não
    são validados (frontend usa `bank`/`credit_card`; constantes dizem
    `checking`/`credit`).
-4. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
-5. Indicadores carregam todas as transações do usuário em memória (N+1 na
+3. Orçamento: `month` não validado; respostas não trazem `month`/`year`.
+4. Indicadores carregam todas as transações do usuário em memória (N+1 na
    categoria); `transactions` sem índice em `user_id`/`account_id`/`date`.
-6. Não há tela para ver ou desarquivar contas arquivadas.
-7. Código morto: `api/v1/endpoints/assistant.py`, `services/report_service.py`,
-   `get_db_session()`, componentes `TransactionListCard`/`TransferModal`/
-   `TransactionModal`/`TransactionItem` e o hook `useTransactions`.
+5. Não há tela para ver ou desarquivar contas arquivadas.
+6. Código morto: `services/report_service.py`, `get_db_session()`,
+   componentes `TransactionModal`/`TransactionItem`.
    A URL da API está fixa em `frontend/src/api/client.ts`.
+7. Assistente sem limite de chamadas por usuário (cada pergunta pode custar
+   uma chamada de LLM no n8n).
