@@ -10,10 +10,38 @@ from app.repositories.account_repository import (
     account_has_transactions,
     archive_account,
     create_account,
+    find_active_account_by_name,
     get_accounts_by_user,
     get_account_by_id,
+    get_archived_accounts_by_user,
     delete_account,
+    unarchive_account,
+    update_account,
 )
+
+
+def _exigir_nome_livre(db, user_id, name, exclude_id=None):
+    # Regra: duas contas ATIVAS do usuário não podem ter o mesmo nome.
+    if find_active_account_by_name(db, user_id, name, exclude_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Já existe uma conta ativa com esse nome.",
+        )
+
+
+def _conta_do_usuario(db, user_id, account_id, arquivada: bool):
+    """Conta do usuário no estado pedido (ativa ou arquivada); senão 404."""
+    account = get_account_by_id(db, account_id)
+    if (
+        not account
+        or account.user_id != user_id
+        or (account.archived_at is not None) != arquivada
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conta não encontrada.",
+        )
+    return account
 
 
 def create_user_account(
@@ -23,6 +51,8 @@ def create_user_account(
     type: str,
     initial_balance: Decimal,
 ):
+    _exigir_nome_livre(db, user_id, name)
+
     account = create_account(
         db=db,
         user_id=user_id,
@@ -31,7 +61,8 @@ def create_user_account(
         initial_balance=initial_balance,
     )
 
-    return account
+    # Conta nova ainda não tem transações: saldo atual = saldo inicial.
+    return _com_saldo(db, user_id, [account])[0]
 
 
 def list_user_accounts(
@@ -44,8 +75,11 @@ def list_user_accounts(
     (fuso de São Paulo). Pendentes e lançamentos futuros só entram na previsão.
     As despesas já são gravadas negativas, então basta somar os valores.
     """
-    accounts = get_accounts_by_user(db, user_id)
+    return _com_saldo(db, user_id, get_accounts_by_user(db, user_id))
 
+
+def _com_saldo(db: Session, user_id: int, accounts: list):
+    """Preenche account.balance com o saldo atual (regra R1)."""
     if not accounts:
         return []
 
@@ -73,6 +107,32 @@ def list_user_accounts(
     return accounts
 
 
+def list_archived_user_accounts(db: Session, user_id: int):
+    return _com_saldo(db, user_id, get_archived_accounts_by_user(db, user_id))
+
+
+def get_user_accounts_summary(db: Session, user_id: int):
+    """Contas ativas e o total dos saldos atuais, somado aqui (Decimal)."""
+    accounts = list_user_accounts(db, user_id)
+    total = sum((a.balance for a in accounts), Decimal("0.00"))
+    return {"accounts": accounts, "total_balance": total}
+
+
+def update_user_account(db: Session, user_id: int, account_id: int, name: str, type: str):
+    """Muda só nome e tipo; o saldo inicial fica como está."""
+    account = _conta_do_usuario(db, user_id, account_id, arquivada=False)
+    _exigir_nome_livre(db, user_id, name, exclude_id=account.id)
+    update_account(db, account, name, type)
+    return _com_saldo(db, user_id, [account])[0]
+
+
+def unarchive_user_account(db: Session, user_id: int, account_id: int):
+    account = _conta_do_usuario(db, user_id, account_id, arquivada=True)
+    _exigir_nome_livre(db, user_id, account.name, exclude_id=account.id)
+    unarchive_account(db, account)
+    return _com_saldo(db, user_id, [account])[0]
+
+
 def remove_user_account(
     db: Session,
     user_id: int,
@@ -80,19 +140,7 @@ def remove_user_account(
 ):
     """Conta com transações é ARQUIVADA (histórico e transferências ficam
     intactos); conta sem transações é apagada de verdade."""
-    account = get_account_by_id(db, account_id)
-
-    if not account or account.archived_at is not None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Account not found",
-        )
-
-    if account.user_id != user_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized",
-        )
+    account = _conta_do_usuario(db, user_id, account_id, arquivada=False)
 
     if account_has_transactions(db, account_id):
         archive_account(db, account)

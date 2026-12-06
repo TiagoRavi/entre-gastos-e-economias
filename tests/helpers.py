@@ -30,7 +30,15 @@ def dec(value) -> Decimal:
     return Decimal(str(value))
 
 
-def make_account(client, user, name="Conta", type="checking", initial_balance="0.00"):
+_contas_criadas = 0
+
+
+def make_account(client, user, name=None, type="bank", initial_balance="0.00"):
+    # Sem nome: um nome único, porque contas ativas não podem repetir nome.
+    global _contas_criadas
+    if name is None:
+        _contas_criadas += 1
+        name = f"Conta {_contas_criadas}"
     r = client.post(
         f"{API}/accounts/",
         headers=user.headers,

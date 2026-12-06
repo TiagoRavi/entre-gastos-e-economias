@@ -39,8 +39,57 @@ def get_accounts_by_user(
             Account.user_id == user_id,
             Account.archived_at.is_(None),
         )
+        .order_by(func.lower(Account.name), Account.id)
         .all()
     )
+
+
+def get_archived_accounts_by_user(
+    db: Session,
+    user_id: int,
+):
+    return (
+        db.query(Account)
+        .filter(
+            Account.user_id == user_id,
+            Account.archived_at.is_not(None),
+        )
+        .order_by(func.lower(Account.name), Account.id)
+        .all()
+    )
+
+
+def find_active_account_by_name(
+    db: Session,
+    user_id: int,
+    name: str,
+    exclude_id: int | None = None,
+):
+    """Conta ATIVA do usuário com esse nome (sem diferenciar maiúsculas
+    nem espaços nas pontas). Arquivadas não ocupam o nome."""
+    query = db.query(Account).filter(
+        Account.user_id == user_id,
+        Account.archived_at.is_(None),
+        func.lower(func.trim(Account.name)) == name.strip().lower(),
+    )
+    if exclude_id is not None:
+        query = query.filter(Account.id != exclude_id)
+    return query.first()
+
+
+def update_account(db: Session, account: Account, name: str, type: str) -> Account:
+    account.name = name
+    account.type = type
+    db.commit()
+    db.refresh(account)
+    return account
+
+
+def unarchive_account(db: Session, account: Account) -> Account:
+    account.archived_at = None
+    db.commit()
+    db.refresh(account)
+    return account
 
 
 def get_account_by_id(
