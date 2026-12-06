@@ -115,8 +115,9 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
 
 - **Assistente (OpenAI, `/chat/completions` via httpx, sem SDK):** só saem do
   sistema a pergunta e o resumo de `assistant_service.build_financial_context`
-  (totais do dashboard e saldo atual das contas ativas). Nunca enviar
-  `user_id`, e-mail ou transações individuais sem perguntar. Erros da OpenAI
+  (totais do dashboard, despesas/receitas por categoria do mês atual e do
+  anterior, e saldo atual das contas ativas). Nunca enviar `user_id`, e-mail,
+  descrições ou transações individuais sem perguntar. Erros da OpenAI
   viram 502/503 com mensagem para o usuário; corpo da resposta e chave não vão
   ao navegador nem ao log. Config: `OPENAI_API_KEY` (sem ela → 503),
   `OPENAI_MODEL` (padrão `gpt-4o-mini`), `OPENAI_BASE_URL`,
@@ -131,6 +132,13 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
 - O rate limit de login é em memória (vale para 1 processo).
 
 ## Fluxo de trabalho
+
+- Com o Vite rodando, **não troque de branch na pasta principal** (arquivos que
+  somem e voltam deixam o HMR com módulos duplicados: tela branca com
+  "useAuth must be used within AuthProvider"). Para mexer em outra branch use
+  `git worktree`. Se acontecer, reinicie o Vite e dê Ctrl+Shift+R.
+- Mudou o `.env`? `docker compose up -d --force-recreate api` (o Docker só lê o
+  `.env` ao criar o container).
 
 - Branch principal: `main`; desenvolvimento em `develop`. Trabalhe em branch
   separada a partir de `develop`, com commits pequenos e descritivos em
