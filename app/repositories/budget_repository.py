@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func
@@ -115,10 +116,12 @@ def get_budget_spending(
     user_id: int,
     month: int,
     year: int,
+    until: date,
 ):
     """Uma linha por orçamento do mês: limite e gasto da categoria.
 
-    Gasto = despesas confirmadas da categoria no mês, sem transferências.
+    Gasto = despesas confirmadas da categoria no mês, sem transferências,
+    com data até `until` (hoje): confirmada futura só conta no dia (R1).
     """
     spent = func.coalesce(
         func.sum(func.abs(Transaction.amount)),
@@ -141,6 +144,7 @@ def get_budget_spending(
             & (Transaction.type == "expense")
             & (Transaction.status == "confirmed")
             & (Transaction.transfer_id.is_(None))
+            & (Transaction.date <= until)
             & (func.extract("month", Transaction.date) == month)
             & (func.extract("year", Transaction.date) == year),
         )
