@@ -90,6 +90,13 @@ service confere `obj.user_id == user_id` antes de alterar/excluir
   `toISOString()`.
 - **Mês** nos indicadores e orçamentos vem como `AAAA-MM` e é validado
   (`_resolve_month`); sem mês = mês atual em São Paulo.
+- **Intervalo**: `/indicators/balance`, `/expenses-by-category` e
+  `/income-by-category` aceitam `start_month` + `end_month` (inclusive,
+  `_resolve_period`); 422 se faltar um, se vier junto com `month` ou se
+  estiver invertido. Nesses três, `monthly` = o período pedido e a resposta
+  traz `start_month`/`end_month` (e `month` = o último). O dashboard tem os
+  modos Mês, Intervalo e Desde o início; o card de orçamentos mostra o
+  último mês do intervalo.
 - **Orçamento** é por categoria **de despesa** + mês (único por mês).
   Gasto = despesas `confirmed` da categoria no mês, sem transferências.
   Situação (`budget_service.budget_status`): `exceeded` se gasto > limite,
